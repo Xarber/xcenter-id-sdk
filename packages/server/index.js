@@ -6,6 +6,16 @@ export * from './data.js';
 export const issuer = 'https://id.xcenter.it';
 const supportedScopes = new Set(['openid', 'profile', 'email', 'age_range', 'app_data', 'friends', 'offline_access', 'files_read', 'files_write', 'shared_files_read', 'account_overview', 'account_manage']);
 
+/** TLS options for supported Node.js IMAP and SMTP libraries. Use a mailbox-specific password. */
+export function mailClientOptions({username,password}){
+  if(typeof username!=='string'||!username.trim()||typeof password!=='string'||!password)throw new TypeError('Provide a mailbox username and mail-client password.');
+  const auth={user:username.trim(),pass:password};
+  return {
+    imap:{host:'mail.xcenter.it',port:993,secure:true,auth:{...auth}},
+    smtp:{host:'mail.xcenter.it',port:465,secure:true,auth:{...auth}},
+  };
+}
+
 export function redirectURL(value) {
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {

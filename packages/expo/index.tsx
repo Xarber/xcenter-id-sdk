@@ -4,7 +4,9 @@ import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View, useColor
 export type AccountEntryProps = {
   onSignIn?: () => void;
   onCreateAccount?: () => void;
-  onUsernameSubmit?: (username:string)=>Promise<{method:'email';ticket:string}|{method:'passkey'}|undefined>;
+  onUsernameSubmit?: (username:string)=>Promise<{method:'email';ticket:string}|{method:'passkey';canEmail?:boolean}|undefined>;
+  onUsernamePasskey?: (username:string)=>void;
+  onEmailRequest?: (username:string)=>Promise<{ticket:string}>;
   onCodeSubmit?: (ticket:string,code:string)=>Promise<void>;
   pending?: boolean;
   pendingAction?: 'passkey'|'signup';
@@ -13,7 +15,7 @@ export type AccountEntryProps = {
   children?: ReactNode;
 };
 
-export function AccountEntry({ onSignIn, onCreateAccount,onUsernameSubmit,onCodeSubmit,pending = false,pendingAction,error,children,transparent=true }: AccountEntryProps) {
+export function AccountEntry({ onSignIn, onCreateAccount,onUsernameSubmit,onUsernamePasskey,onEmailRequest,onCodeSubmit,pending = false,pendingAction,error,children,transparent=true }: AccountEntryProps) {
   const dark = useColorScheme() === 'dark';
   const ink = dark ? '#f4f7ff' : '#142438';
   const color = dark ? '#a8c7ff' : '#174eaa';
@@ -25,6 +27,7 @@ export function AccountEntry({ onSignIn, onCreateAccount,onUsernameSubmit,onCode
   const [ticket,setTicket]=useState('');
   const [code,setCode]=useState('');
   const [needsPasskey,setNeedsPasskey]=useState(false);
+  const [canEmail,setCanEmail]=useState(false);
   const [active,setActive]=useState<'username'|'code'|null>(null);
   const [failure,setFailure]=useState('');
   const busy=pending||active!==null;
@@ -36,9 +39,16 @@ export function AccountEntry({ onSignIn, onCreateAccount,onUsernameSubmit,onCode
       else {
         const result=await onUsernameSubmit?.(username);
         if(result?.method==='email'){setTicket(result.ticket);setCode('');}
-        if(result?.method==='passkey')setNeedsPasskey(true);
+        if(result?.method==='passkey'){setNeedsPasskey(true);setCanEmail(!!result.canEmail);}
       }
     }catch(error){setFailure(error instanceof Error?error.message:'Could not sign in.');}
+    finally{setActive(null);}
+  }
+  async function sendEmail(){
+    if(!onEmailRequest)return;
+    setFailure('');setActive('username');
+    try{const response=await onEmailRequest(username);setTicket(response.ticket);setCode('');}
+    catch(error){setFailure(error instanceof Error?error.message:'Could not send a code.');}
     finally{setActive(null);}
   }
   function button(label:string,press:()=>void,primary=false,disabled=busy){
@@ -62,13 +72,14 @@ export function AccountEntry({ onSignIn, onCreateAccount,onUsernameSubmit,onCode
           keyboardType="number-pad" autoFocus editable={!busy} style={[styles.input,{color:ink,borderColor:muted}]}/>
           :<TextInput accessibilityLabel="X-Center username" value={username} onChangeText={value=>{setUsername(value);setNeedsPasskey(false);}}
             autoComplete="username" autoCapitalize="none" autoCorrect={false} maxLength={24} editable={!busy} style={[styles.input,{color:ink,borderColor:muted}]}/>}
-        {needsPasskey?<Text style={{color:muted}}>This account uses a passkey.</Text>:button(active==='code'?'Verifying…':active==='username'?'Checking username…':ticket?'Verify code':'Continue',
+        {needsPasskey&&!ticket?<Text style={{color:muted}}>Choose how to sign in to this account.</Text>:button(active==='code'?'Verifying…':active==='username'?'Checking username…':ticket?'Verify code':'Continue',
           ()=>void submit(),true,busy||(ticket?!/^\d{6}$/.test(code):!username.trim()))}
+        {needsPasskey&&!ticket&&canEmail&&onEmailRequest&&button('Email me a verification code',()=>void sendEmail())}
         {ticket&&button('Use another username',()=>{setTicket('');setCode('');})}
       </>}
       {error||failure?<Text accessibilityRole="alert" style={{color:ink}}>{failure||error}</Text>:null}
       <View style={styles.actions}>
-        {onSignIn&&button(pending&&pendingAction!=='signup'?'Waiting for your passkey…':'Use a passkey',onSignIn,needsPasskey||!onUsernameSubmit)}
+        {onSignIn&&button(pending&&pendingAction!=='signup'?'Waiting for your passkey…':'Use a passkey',()=>needsPasskey&&onUsernamePasskey?onUsernamePasskey(username):onSignIn(),needsPasskey||!onUsernameSubmit)}
         {onCreateAccount&&button(pending&&pendingAction==='signup'?'Opening account setup…':'Create an account',onCreateAccount)}
       </View>
       {children}

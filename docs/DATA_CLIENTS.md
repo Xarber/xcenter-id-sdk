@@ -82,3 +82,14 @@ For TVs and other input-constrained devices, use `beginDevice` and show only its
 | Flutter `package:xcenter_id/xcenter_id.dart` | `XCenterDataClient(clientId: clientId, accessToken: session.accessToken)` | `Uint8List`; decode JSON using `jsonDecode(utf8.decode(bytes))` |
 
 Use constructors without credentials for public reads. These clients supplement the existing secure-browser sign-in and Account Overview. Use the supplied record and file methods rather than assembling URLs or forwarding the account header yourself. Service-owned database keys belong on a backend. Dart's browser transport follows the provider's CORS rules. [Browser transport documentation](https://pub.dev/documentation/http/latest/browser_client/BrowserClient-class.html)
+
+
+## Content hashes
+
+Record list and get results include `sha256`, the lowercase SHA-256 of the UTF-8 stored JSON value. Use `id` to address the record, `revision` for concurrent writes, and the hash to compare contents. For files the same field hashes bytes. Backup fingerprints hash the captured manifest.
+
+## Mail and administrative operations
+
+Use independent X-Center ID mail-client credentials for [IMAP and SMTP](MAIL_CLIENTS.md). User OAuth tokens and service database keys cannot authenticate to the mailbox.
+
+Global quotas and per-account quota overrides are administrator operations. Developer app storage policy is managed in the account dashboard. See the [provider storage administration contract](https://github.com/Xarber/xcenter-id/blob/testing/docs/STORAGE_DEFAULTS.md) for role, confirmation, and endpoint details. The normal delegated SDK deliberately retains its app-scoped permission boundary.

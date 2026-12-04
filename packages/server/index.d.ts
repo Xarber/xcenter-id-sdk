@@ -35,3 +35,5 @@ export function createSavedPlacesClient(options:{getAccessToken:()=>string|Promi
   update(id:string,body:SavedPlaceWrite,options:RevisionOptions):Promise<SavedPlace>;
   delete(id:string,options?:Options):Promise<{deleted:true}>;
 };
+
+export function mailClientOptions(credentials:{username:string;password:string}):{imap:{host:string;port:993;secure:true;auth:{user:string;pass:string}};smtp:{host:string;port:465;secure:true;auth:{user:string;pass:string}}};

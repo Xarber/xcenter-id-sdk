@@ -9,7 +9,7 @@ export interface Options {signal?: AbortSignal}
 export interface PageOptions extends Options {cursor?: string}
 export interface RevisionOptions extends Options {revision: number}
 export interface RecordWrite<T extends Json = Json> {data: T; public: boolean; readers?: string[]}
-export interface StoredRecord<T extends Json = Json> {id: string; revision: number; public: boolean; data: T; shared?: boolean}
+export interface StoredRecord<T extends Json = Json> {id: string; revision: number; public: boolean; sha256:string; data: T; shared?: boolean}
 export interface RecordPage<T extends Json = Json> {records: StoredRecord<T>[]; nextCursor?: string | null}
 export interface Records {
   list<T extends Json = Json>(collection:string, options?:PageOptions):Promise<RecordPage<T>>;

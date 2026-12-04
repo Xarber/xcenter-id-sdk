@@ -8,6 +8,7 @@ The packages provide account settings surfaces and secure sign-in integration fo
 - [App backup reference](https://id.xcenter.it/docs/sdk/list-app-backups) describes the metadata and links to the management methods.
 - [Active SDK tasks](ACTIVE_TASKS.md)
 - [Configuration and sign-in](CONFIGURATION.md)
+- [Mail clients and transport configuration](MAIL_CLIENTS.md)
 - [Data clients and backend SDK](DATA_CLIENTS.md)
 - [API coverage by SDK and platform](API_COVERAGE.md)
 
