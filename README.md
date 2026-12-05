@@ -18,7 +18,7 @@ Add X-Center ID to your app's Settings. A single **AccountOverview** shows a sig
 2. Install the component for your stack, [configure the SDK](docs/CONFIGURATION.md), and bind it to a product session. Use the secure system browser for the provider's passkeys and signup.
 3. Choose the smallest set of [capabilities](docs/capabilities.md) your app needs. The same provider APIs support profile details, email and Hide My Email, friends, private user sync, verified app storage, and cross-app sharing.
 
-For agent-assisted setup, install the [Integrate X-Center ID skill](skills/integrate-xcenter-id) from this repository. It requires the official SDK for supported authentication, renewal and data operations, plus AccountOverview for supported user-facing account integrations. Headless backends use the corresponding server SDK.
+For agent-assisted setup, install the [Integrate X-Center ID skill](skills/integrate-xcenter-id) from this repository. It requires the official SDK for supported authentication, renewal and data operations, plus AccountOverview for supported user-facing account integrations. Populate AccountOverview with the real verified username, given name, surname and authenticated photo. Keep all account-specific sync controls inside Manage account & data. Headless backends use the corresponding server SDK.
 
 The source is distributed through this repository. Packages have stack-specific compatibility requirements and validation status in [Testing](docs/TESTING.md). Project code is AGPL-3.0-only. See [LICENSE](LICENSE).
 

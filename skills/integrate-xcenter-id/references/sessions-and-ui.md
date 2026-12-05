@@ -17,8 +17,9 @@ On signed iOS and Android apps, prefer the platform’s authentication browser. 
 Every supported user-facing integration must mount the official AccountOverview. Use `AccountOverview` from `@authnjs/expo/account-overview` for React Native and the [matching framework component](frameworks.md) elsewhere. It is available in this repository’s [Expo package](https://github.com/Xarber/xcenter-id-sdk/tree/main/packages/expo). Each app supplies validated profile data and controls that make sense for that product.
 
 - Lead with one rounded, softly tinted account card. Use the X-Center ID mark, circular profile photo, name and username with a strong size hierarchy. Place personal verification and administrator badges in a distinct line. Render compact icons with accessible names wherever only an inline indicator fits.
-- Group app-owned controls away from the identity card. Use labeled switches with a short description only when it helps the user decide. Show sync, sharing and permissions for the actual features the app supports. Save the controls per account and enforce them in the app’s sync worker or backend. The optional slots accept either embedded settings or an action to open the host app’s settings page.
-- Keep a clear **Manage X-Center ID** action. The component opens the account website by default. Supply a custom action if verified native links and a web fallback are available. Recover from missing photos with the component’s fallback. Fetch photos with the app’s bearer authorization and pass a trusted image source.
+- Populate the profile from actual SDK UserInfo validated against the session subject. Map `preferred_username` to the handle, join `given_name` and `family_name` for the full name (fall back to the provider's `name`), and fetch the protected avatar using the SDK when `picture` is present. Pass a valid platform-specific image source rather than an uncredentialed issuer URL. Account photo fallback works when absent or genuinely unavailable; retry transient errors and update the displayed profile on session restoration, foreground/profile refresh and account changes. Clear stale images and profile data on logout.
+- Place **every** product-owned X-Center ID sync setting inside the AccountOverview **Manage account & data** sheet/panel using its settings content and sync controls. This includes sync toggles, data categories, conflict or status controls, manual sync and cloud backup/restore where applicable. Use the same account-scoped state that drives the backend or sync worker. Do not use the settings slot merely as a shortcut to a separate sync settings page, and do not duplicate the controls outside the overview.
+- Preserve the built-in dashboard, Manage app and sign-out actions. Fetch avatars through the SDK with bearer authorization restricted to the configured issuer; use a safe local image, Blob URL or authenticated product avatar route. Revoke temporary image URLs and clear account-scoped caches on logout. See [framework mapping](frameworks.md).
 - Match X-Center ID’s light and dark appearance, rounded surfaces, blue accents, restrained typography, accessible labels and quiet press feedback. Use the same hierarchy on other stacks. Keep narrative explanations for screens where a decision needs them.
 
 ## Expo component specifications
@@ -45,11 +46,15 @@ Optional `scopes` request the app’s capabilities, `nonce` supplies a pre-creat
 
 **Required integration.** Mount one `AccountOverview` at the top of Settings. Reuse it for account entry and management. Pass `profile={null}` while signed out. Supply `signIn` with the registered app's HTTPS callback and `onAuthorized` code exchange handler to use the secure system browser. Use the platform-specific managed options below or supply `onSignIn` to connect an existing product-owned session adapter that uses the official SDK. The host validates, persists and clears its product session. Set the controlled profile after sign-in. The component switches from the branded sign-in banner to the profile in the same space.
 
-**Manage account & data** opens a detail sheet with **Open dashboard**, **Manage app**, and the small red **Sign out** action. Provide `clientId` if it is absent from `signIn` and implement `onSignOut` with your session cleanup. Reuse those actions in the overview. `settings` and `syncOptions` add host-specific details in the sheet. You can supply `onManageAccount` to override detail navigation if the host owns that route.
+**Manage account & data** opens a detail sheet with **Open dashboard**, **Manage app**, and the small red **Sign out** action. Provide `clientId` if it is absent from `signIn` and implement `onSignOut` with your session cleanup. Reuse those actions in the overview. `settings` and `syncOptions` add host-specific details in the sheet. Use the built-in detail sheet; do not use `onOpenSettings` or `onManageAccount` to move account-sync controls outside it unless the user explicitly approves the alternative.
 
 ```tsx
 <AccountOverview
-  profile={profile ? { name: profile.name, username: profile.preferred_username, photo } : null}
+  profile={profile ? {
+    name: [profile.given_name, profile.family_name].filter(Boolean).join(' ') || profile.name,
+    username: profile.preferred_username,
+    photo: authenticatedAvatarSource,
+  } : null}
   signIn={{ clientId, redirectUri, onAuthorized: finishVerifiedSignIn }}
   onSignOut={clearProductSession}
   syncOptions={[
@@ -58,6 +63,8 @@ Optional `scopes` request the app’s capabilities, `nonce` supplies a pre-creat
 />
 ```
 
+
+Verify the example uses the real validated UserInfo, guaranteed username/full name and a loaded image source from the signed-in account. After restoring a session, verify the same fields reappear and that all actual sync settings are reachable inside the sheet, persist after closing it, and change the real sync behavior. Test a photo-bearing account, a missing photo, sign-out and switching accounts.
 
 #### Managed sign-in and closing the browser
 
