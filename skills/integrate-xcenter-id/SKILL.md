@@ -37,6 +37,8 @@ Bind code exchange and login completion to a single-use transaction created befo
 
 Verify cancellation, callback failure, process restart, wrong client, wrong callback, wrong PKCE verifier, replay, pending/revoked registration and unauthorized data access. Only report installation or device sign-in when actually executed. Document the installed files, portal identity, tested platforms and remaining activation steps in the target project. Registering a relying-party app does not authorize publishing it or changing another app.
 
+For a verified app that needs a personal address, use [verified-app email eligibility](references/capabilities.md#require-an-eligible-email-for-a-verified-app). The issuer discloses the configured restrictions during authorization. When a user replaces an address, reauthorize and migrate the email on the existing product account by issuer and subject.
+
 Read the [capability reference](references/capabilities.md) to implement profile and email claims, required permissions, friend import, verified app storage, public data, and cross-app sharing. Use the dashboard for user-owned account management.
 
 For actual reads and writes use the [data client and backend SDK guide](https://github.com/Xarber/xcenter-id-sdk/blob/main/docs/DATA_CLIENTS.md). Use a user token for delegated data, an anonymous client for public records, and a verified-app database key on the backend. Plain Node.js can handle the OAuth callback and app storage without React or Next.js.
