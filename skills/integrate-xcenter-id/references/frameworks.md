@@ -14,6 +14,16 @@ Use the [standalone public SDK](https://github.com/Xarber/xcenter-id-sdk). Pin t
 | Swift, Kotlin/JVM and Dart services | Use the server products in [Swift](https://github.com/Xarber/xcenter-id-sdk/tree/main/packages/swift), [Kotlin](https://github.com/Xarber/xcenter-id-sdk/tree/main/packages/kotlin-server) or [Dart](https://github.com/Xarber/xcenter-id-sdk/tree/main/packages/dart-server). Configure them from the [SDK guide](https://github.com/Xarber/xcenter-id-sdk/blob/main/docs/CONFIGURATION.md). |
 | Unsupported backends and frameworks | Only for documented SDK gaps, use the [OpenID Connect guide](https://github.com/Xarber/xcenter-id-sdk/blob/main/docs/integration.md) using a version-compatible OIDC library and the provider's supported endpoints. |
 
-Use the profile after checking UserInfo and the validated token subject. Pass a supported image source from the product avatar adapter. Keep the provider token out of image URLs. The overview displays the dashboard and linked-app routes, sign-out action and the host's settings. Mount those controls once. The product owns the verified session, profile, delegated data, logout and settings changes.
+After validating UserInfo against the signed-in subject, map `preferred_username` to `username`, combine `given_name` and `family_name` into the component's `name` (using the provider's full `name` if separate claims are unavailable), and fetch the real avatar whenever `picture` is present using the SDK's authenticated avatar operation. Use the platform image adapter below. Keep bearer tokens out of URLs.
+
+| Component | Profile picture and settings integration |
+| --- | --- |
+| Expo | `profile.photo` is an ImageSourcePropType; use the SDK avatar bytes as a safe image source or an authenticated request scoped to the issuer. Use `syncOptions` and `settings` inside the detail sheet. |
+| SwiftUI | Pass the provider's full name and handle to `OverviewProfile` and a securely retrieved, account-scoped image URL to `picture`. Render all account-sync controls in the trailing settings ViewBuilder. |
+| Kotlin / Compose | Pass the full name and handle and a securely retrieved account-scoped Uri to `OverviewProfile.picture`. Put all account-sync controls in the trailing settings composable. |
+| Flutter | Pass the full name and handle and an authenticated image provider (e.g. decoded SDK bytes via MemoryImage) to `OverviewProfile.avatar`, or a safe account-scoped `picture` URI. Supply all account-sync controls to `settings`. |
+| Web / React / Next.js | Pass the full name, handle and safe `profile.picture` (e.g. a Blob URL for SDK-fetched bytes or an authenticated same-origin avatar route). Use the `syncOptions` property and `slot="settings"`, or the provided React AccountCard's children. |
+
+All controls for syncing with X-Center ID belong inside Manage account & data, including app-specific toggles, status and manual sync or backup actions. The parent account settings screen mounts the overview once. Persist settings per verified account, enforce them in the sync implementation, and refresh identity and preferences when the session changes. Preserve the SDK's dashboard, linked-app and sign-out actions.
 
 Check the [SDK testing status](https://github.com/Xarber/xcenter-id-sdk/blob/main/docs/TESTING.md) and test the actual integration on your target device or browser. A package's build does not establish app registration, callback ownership or working sign-in.
