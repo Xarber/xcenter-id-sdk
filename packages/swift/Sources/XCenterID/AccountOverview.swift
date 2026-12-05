@@ -25,6 +25,7 @@ public struct AccountOverview<Settings: View>: View {
     let signIn: @MainActor () async throws -> Void
     let signOut: @MainActor () async throws -> Void
     let settings: Settings
+    let connectionStatus: XCenterConnectionStatus
 
     @State private var details = false
     @State private var busy = false
@@ -33,12 +34,14 @@ public struct AccountOverview<Settings: View>: View {
     public init(profile: OverviewProfile?, clientID: String,
                 signIn: @escaping @MainActor () async throws -> Void,
                 signOut: @escaping @MainActor () async throws -> Void,
+                connectionStatus: XCenterConnectionStatus = .active,
                 @ViewBuilder settings: () -> Settings) {
         self.profile = profile
         self.clientID = clientID
         self.signIn = signIn
         self.signOut = signOut
         self.settings = settings()
+        self.connectionStatus = connectionStatus
     }
 
     public var body: some View {
@@ -47,6 +50,7 @@ public struct AccountOverview<Settings: View>: View {
                 .font(.headline).foregroundStyle(.tint)
             if let profile {
                 identity(profile)
+                accountWarning
                 Button("Manage account & data →") { details = true }.buttonStyle(.bordered)
             } else {
                 Text("Sign in or create an account").foregroundStyle(.secondary)
@@ -62,7 +66,7 @@ public struct AccountOverview<Settings: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Button("Back to settings") { details = false }
-                    if let profile { identity(profile) }
+                    if let profile { identity(profile); accountWarning }
                     if let dashboard = URL(string: "https://id.xcenter.it/dashboard") {
                         Link("Open dashboard", destination: dashboard)
                     }
@@ -89,6 +93,18 @@ public struct AccountOverview<Settings: View>: View {
         }
     }
 
+    @ViewBuilder private var accountWarning: some View {
+        if connectionStatus == .emailReauthorizationRequired {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Email required to continue", systemImage: "envelope.badge").font(.headline)
+                Text("Reauthorize X-Center ID to share an email address this app accepts.").foregroundStyle(.secondary)
+                Button("Reauthorize") { perform(signIn) }.buttonStyle(.bordered)
+            }
+            .padding(12)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
     private var appURL: URL? {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
         guard let segment = clientID.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
@@ -97,7 +113,7 @@ public struct AccountOverview<Settings: View>: View {
 
     private func identity(_ profile: OverviewProfile) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            AsyncImage(url: profile.picture?.scheme == "https" ? profile.picture : nil) { image in
+            AsyncImage(url: connectionStatus == .active && profile.picture?.scheme == "https" ? profile.picture : nil) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
                 Image(systemName: "person.crop.circle.fill").font(.largeTitle).foregroundStyle(.tint)

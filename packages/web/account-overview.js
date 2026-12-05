@@ -11,6 +11,7 @@ const css = `
   .brand{font-weight:750}.brand img{width:30px;height:30px;border-radius:8px}
   .identity>div{min-width:0}.identity img,.avatar{width:48px;height:48px;flex:none;border-radius:50%;object-fit:cover}
   .avatar{display:grid;place-items:center;background:var(--xc-panel);color:var(--xc-accent)}
+  .account-warning{display:grid;gap:6px;padding:12px;border:1px solid var(--xc-line);border-radius:12px;background:var(--xc-panel)}
   section,dialog[open],.copy,.badges{display:grid;gap:10px}.badges{display:flex;flex-wrap:wrap}
   small{padding:3px 8px;border:1px solid var(--xc-line);border-radius:99px;color:var(--xc-accent);background:var(--xc-panel)}
   a,button{box-sizing:border-box;display:inline-flex;align-items:center;min-height:44px;width:fit-content;max-width:100%;padding:8px 12px;font:inherit;font-weight:650;border:1px solid var(--xc-line);border-radius:10px;color:var(--xc-accent);background:var(--xc-panel);text-decoration:none;cursor:pointer}
@@ -33,6 +34,10 @@ export class AccountOverview extends HTMLElement {
   #error = '';
   #details = false;
   #opener;
+  #accountIssue = null;
+  #checkConnection;
+  #timer;
+  #checking = false;
 
   static observedAttributes = ['client-id', 'start-path', 'style-nonce'];
 
@@ -41,15 +46,50 @@ export class AccountOverview extends HTMLElement {
     this.attachShadow({ mode: 'open' });
   }
 
-  connectedCallback() { this.#render(); }
+  connectedCallback() {
+    this.#render();
+    window.addEventListener('focus',this.#refresh);
+    this.#timer=setInterval(()=>{if(!document.hidden)void this.#refresh();},60_000);
+    void this.#refresh();
+  }
+  disconnectedCallback() {
+    window.removeEventListener('focus',this.#refresh);
+    clearInterval(this.#timer);
+  }
   attributeChangedCallback() { this.#render(); }
 
   set profile(value) {
     if (!value) this.#details = false;
+    const changed=this.#profile?.username!==value?.username;
+    if(changed)this.#accountIssue=null;
     this.#profile = value;
     this.#render();
+    if(changed)void this.#refresh();
   }
   get profile() { return this.#profile; }
+
+  set accountIssue(value) {
+    const issue=value==='email_reauthorization_required'?value:null;
+    if(issue===this.#accountIssue)return;
+    this.#accountIssue=issue;
+    this.#render();
+  }
+  get accountIssue() { return this.#accountIssue; }
+
+  set checkConnection(value) {
+    this.#checkConnection=value;
+    void this.#refresh();
+  }
+
+  #refresh=async()=>{
+    const username=this.#profile?.username;
+    if(!this.isConnected||!username||!this.#checkConnection||this.#checking)return;
+    this.#checking=true;
+    try{
+      const status=await this.#checkConnection();
+      if(this.isConnected&&this.#profile?.username===username)this.accountIssue=status;
+    }catch{}finally{this.#checking=false;}
+  };
 
   set syncOptions(value) {
     this.#options = value ?? [];
@@ -81,7 +121,7 @@ export class AccountOverview extends HTMLElement {
     const identity = node('div', '', 'identity');
     const fallback = node('span', (profile.name || profile.username || '?').slice(0, 1), 'avatar');
     fallback.setAttribute('aria-hidden', 'true');
-    const url = safePhotoURL(profile.picture, location.origin);
+    const url = this.#accountIssue?null:safePhotoURL(profile.picture, location.origin);
     if (url) {
       const image = node('img');
       image.alt = '';
@@ -107,6 +147,21 @@ export class AccountOverview extends HTMLElement {
     return link;
   }
 
+  #warning() {
+    const warning=node('div','','account-warning');
+    const title=node('strong','Email required to continue');
+    title.setAttribute('role','alert');
+    warning.append(title,node('p','Reauthorize X-Center ID to share an email address this app accepts.'));
+    const path=this.getAttribute('start-path');
+    if(this.signIn||path)warning.append(this.#action('Reauthorize',()=>this.#run(
+      async()=>{
+        if(this.signIn){await this.signIn();await this.#refresh();}
+        else location.assign(signInURL(path,location.origin));
+      },'Could not open reauthorization.'
+    )));
+    return warning;
+  }
+
   #render() {
     if (!this.isConnected) return;
     const style = node('style', css);
@@ -127,7 +182,9 @@ export class AccountOverview extends HTMLElement {
         () => this.signIn ? this.signIn() : location.assign(signInURL(path, location.origin)), 'Could not sign in.'
       )));
     } else {
-      card.append(this.#identity(profile), this.#action('Manage account & data →', () => {
+      card.append(this.#identity(profile));
+      if(this.#accountIssue)card.append(this.#warning());
+      card.append(this.#action('Manage account & data →', () => {
         this.#details = true;
         dialog.showModal();
       }));
@@ -147,6 +204,7 @@ export class AccountOverview extends HTMLElement {
       if (clientId) links.append(this.#link('Manage app', manageAppURL(clientId)));
       if (this.signOut) links.append(this.#action('Sign out', () => this.#run(() => this.signOut(), 'Could not sign out.'), 'danger'));
       dialog.append(this.#action('Back to settings', () => dialog.close()), this.#identity(profile), links);
+      if(this.#accountIssue)dialog.append(this.#warning());
       for (const option of this.#options) {
         const label = node('label');
         const description = node('span', option.label);

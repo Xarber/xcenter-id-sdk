@@ -6,6 +6,8 @@ import java.net.URLEncoder
 import kotlin.io.encoding.Base64
 import org.json.JSONObject
 
+enum class XCenterConnectionStatus { ACTIVE, EMAIL_REAUTHORIZATION_REQUIRED }
+
 class XCenterHTTPException(val status: Int, val responseBody: ByteArray, val retryAfter: String?) :
     java.io.IOException("X-Center ID request failed (HTTP $status).")
 
@@ -23,6 +25,19 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
 
     fun discover() = send("/.well-known/openid-configuration", authenticated = false)
     fun userInfo() = send("/me")
+
+    fun connectionStatus(): XCenterConnectionStatus = try {
+        userInfo()
+        XCenterConnectionStatus.ACTIVE
+    } catch (error: XCenterHTTPException) {
+        val reason = runCatching { JSONObject(error.responseBody.decodeToString()).optString("error_description") }.getOrNull()
+        if (reason != "email_reauthorization_required") throw error
+        XCenterConnectionStatus.EMAIL_REAUTHORIZATION_REQUIRED
+    } catch (error: XCenterOAuthException) {
+        if (!error.emailReauthorizationRequired) throw error
+        XCenterConnectionStatus.EMAIL_REAUTHORIZATION_REQUIRED
+    }
+
     fun avatar() = send("/v1/profile/avatar")
     fun friends() = send("/v1/profile/friends")
     fun publicProfile(username: String) = send("/public/profiles/${handle(username)}", authenticated = false)

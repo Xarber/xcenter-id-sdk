@@ -1,4 +1,8 @@
 export const issuer: 'https://id.xcenter.it';
+export type AccountIssue = 'email_reauthorization_required';
+export type ConnectionStatus = 'active' | AccountIssue;
+export function getAccountIssue(error:unknown):AccountIssue|undefined;
+export function readConnectionStatus(readProfile:()=>Promise<unknown>):Promise<ConnectionStatus>;
 export class XCenterError extends Error {
   status: number;
   body: unknown;
@@ -85,6 +89,7 @@ export interface UserClient {
     close(peer:PeerSession,options?:Options):Promise<{ok:true}>;
   };
   userInfo(options?:Options):Promise<UserInfo>;
+  connectionStatus(options?:Options):Promise<ConnectionStatus>;
   avatar(options?:Options):Promise<Response>;
   friends(options?:Options):Promise<{friends:{username:string;sub?:string}[]}>;
   records:Records;

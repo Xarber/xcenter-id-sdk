@@ -1,5 +1,10 @@
 # Changelog
 
+## Account connection recovery
+
+- Account Overview shows an email eligibility warning and opens the registered sign-in flow for reauthorization.
+- JavaScript, Node.js, Swift, Kotlin and Dart expose the recoverable status so apps can retain their session while protected access is paused.
+
 ## App container file APIs
 
 - JavaScript client, server and web 0.5.0 and Expo 0.7.0 expose resumable uploads and access to files in a registered app’s own namespace.

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { chromium } from 'playwright-core';
@@ -37,6 +38,23 @@ test('phone account card signs in, shows profile, opens details and signs out', 
       }}];
     });
     await page.getByRole('button', { name: 'Continue with X-Center ID' }).click();
+    await page.getByRole('heading', { name: '<Team> Example' }).waitFor();
+    await page.evaluate(()=>{
+      const card=document.querySelector('xcenter-account-overview');
+      window.fixtureStatus='email_reauthorization_required';
+      window.fixtureReauthorizations=0;
+      card.signIn=async()=>{window.fixtureReauthorizations++;};
+      card.checkConnection=async()=>window.fixtureStatus;
+    });
+    await page.getByRole('alert').getByText('Email required to continue').waitFor();
+    await page.getByRole('button',{name:'Reauthorize',exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.fixtureReauthorizations),1);
+    await page.getByRole('heading', { name: '<Team> Example' }).waitFor();
+    await page.evaluate(()=>{
+      window.fixtureStatus='active';
+      window.dispatchEvent(new Event('focus'));
+    });
+    await page.getByText('Email required to continue').waitFor({state:'hidden'});
     await page.getByRole('heading', { name: '<Team> Example' }).waitFor();
     await page.locator('section').getByText('Verified profile', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Manage account & data →' }).click();

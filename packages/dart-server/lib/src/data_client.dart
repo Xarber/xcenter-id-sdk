@@ -3,6 +3,10 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'oauth.dart';
+
+enum XCenterConnectionStatus { active, emailReauthorizationRequired }
+
 class XCenterHttpException implements Exception {
   final int status;
   final Uint8List body;
@@ -26,6 +30,22 @@ class XCenterDataClient {
 
   Future<Uint8List> discover() => _send('/.well-known/openid-configuration', authenticated: false);
   Future<Uint8List> userInfo() => _send('/me');
+
+  Future<XCenterConnectionStatus> connectionStatus() async {
+    try {
+      await userInfo();
+      return XCenterConnectionStatus.active;
+    } on XCenterHttpException catch (error) {
+      Object? body;
+      try { body=jsonDecode(utf8.decode(error.body)); } on FormatException { throw error; }
+      if(body is! Map || body['error_description']!='email_reauthorization_required') rethrow;
+      return XCenterConnectionStatus.emailReauthorizationRequired;
+    } on XCenterOAuthError catch (error) {
+      if(!error.emailReauthorizationRequired) rethrow;
+      return XCenterConnectionStatus.emailReauthorizationRequired;
+    }
+  }
+
   Future<Uint8List> avatar() => _send('/v1/profile/avatar');
   Future<Uint8List> friends() => _send('/v1/profile/friends');
   Future<Uint8List> publicProfile(String username) => _send('/public/profiles/${_handle(username)}', authenticated: false);

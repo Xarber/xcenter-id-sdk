@@ -1,7 +1,31 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {createPublicClient,createUserClient,XCenterError} from '@xcenter-id/client';
+import {createPublicClient,createUserClient,getAccountIssue,XCenterError} from '@xcenter-id/client';
 import {createServiceClient} from '@xcenter-id/server/data';
+
+test('email reauthorization is recoverable without replacing saved credentials', async()=>{
+  const reason='email_reauthorization_required';
+  let state='blocked';
+  const token=()=> {
+    if(state==='refresh-blocked')throw Object.assign(new Error('invalid_grant'),{error_description:reason});
+    return 'saved-session';
+  };
+  const user=createUserClient({clientId:'fixture',getAccessToken:token,fetch:async(url,request)=>{
+    assert.equal(new URL(url).pathname,'/me');
+    assert.equal(request.headers.Authorization,'Bearer saved-session');
+    return state==='active'?Response.json({sub:'same-user'}):
+      Response.json(state==='blocked'?{error:'invalid_token',error_description:reason}:{error:'invalid_token'},{status:401});
+  }});
+  assert.equal(await user.connectionStatus(),reason);
+  assert.equal(getAccountIssue({cause:[{scheme:'bearer',parameters:{error_description:reason}}]}),reason);
+  assert.equal(getAccountIssue({message:reason}),undefined);
+  state='refresh-blocked';
+  assert.equal(await user.connectionStatus(),reason);
+  state='active';
+  assert.equal(await user.connectionStatus(),'active');
+  state='expired';
+  await assert.rejects(user.connectionStatus(),{status:401});
+});
 
 test('user records use signed-in credentials with explicit visibility and revision', async () => {
   const fixtures = [];

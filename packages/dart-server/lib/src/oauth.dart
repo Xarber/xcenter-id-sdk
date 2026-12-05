@@ -11,7 +11,9 @@ const supportedScopes = {'openid','profile','email','age_range','app_data','frie
 class XCenterOAuthError implements Exception {
   final int httpStatus;
   final String? code;
-  XCenterOAuthError(this.httpStatus,this.code);
+  final String? description;
+  XCenterOAuthError(this.httpStatus,this.code,[this.description]);
+  bool get emailReauthorizationRequired => description == 'email_reauthorization_required';
   @override
   String toString() => 'X-Center ID OAuth request failed (HTTP $httpStatus).';
 }
@@ -139,9 +141,15 @@ class XCenterOAuth {
     if (accessToken!=null) request.headers['Authorization']='Bearer $accessToken';
     final response=await http.Response.fromStream(await _http.send(request)).timeout(const Duration(seconds:30));
     if (response.statusCode<200 || response.statusCode>=300) {
-      String? code;
-      try { final parsed=jsonDecode(response.body); if(parsed is Map && parsed['error'] is String) code=parsed['error']; } on FormatException { /* Optional OAuth error body. */ }
-      throw XCenterOAuthError(response.statusCode,code);
+      String? code, description;
+      try {
+        final parsed=jsonDecode(response.body);
+        if(parsed is Map) {
+          if(parsed['error'] is String) code=parsed['error'];
+          if(parsed['error_description'] is String) description=parsed['error_description'];
+        }
+      } on FormatException { /* Optional OAuth error body. */ }
+      throw XCenterOAuthError(response.statusCode,code,description);
     }
     return jsonDecode(response.body) as Map<String,dynamic>;
   }

@@ -1,6 +1,8 @@
 import {loadXCenterConfig} from './config.js';
 export {loadXCenterConfig} from './config.js';
 import * as oidc from 'openid-client';
+import {readConnectionStatus} from '@xcenter-id/client';
+export {getAccountIssue} from '@xcenter-id/client';
 export * from './data.js';
 
 export const issuer = 'https://id.xcenter.it';
@@ -104,6 +106,9 @@ export async function createXCenterOIDC(options) {
     },
     async userInfo(accessToken, subject) {
       return oidc.fetchUserInfo(config, accessToken, subject);
+    },
+    async connectionStatus(accessToken, subject) {
+      return readConnectionStatus(()=>oidc.fetchUserInfo(config,accessToken,subject));
     },
     async refresh(refreshToken) {
       return oidc.refreshTokenGrant(config, refreshToken);

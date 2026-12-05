@@ -1,5 +1,10 @@
 import Foundation
 
+public enum XCenterConnectionStatus: String, Sendable {
+    case active
+    case emailReauthorizationRequired = "email_reauthorization_required"
+}
+
 public struct XCenterHTTPError: Error {
     public let status: Int
     public let body: Data
@@ -85,6 +90,22 @@ public struct XCenterDataClient {
 
     public func discover() async throws -> Data { try await request([".well-known","openid-configuration"], authenticated: false) }
     public func userInfo() async throws -> Data { try await request(["me"]) }
+
+    public func connectionStatus() async throws -> XCenterConnectionStatus {
+        do {
+            _ = try await userInfo()
+            return .active
+        } catch let error as XCenterHTTPError {
+            let response = (try? JSONSerialization.jsonObject(with: error.body)) as? [String: Any]
+            if response?["error_description"] as? String == XCenterConnectionStatus.emailReauthorizationRequired.rawValue {
+                return .emailReauthorizationRequired
+            }
+            throw error
+        } catch XCenterOAuthFailure.emailReauthorizationRequired {
+            return .emailReauthorizationRequired
+        }
+    }
+
     public func avatar() async throws -> Data { try await request(["v1","profile","avatar"]) }
     public func friends() async throws -> Data { try await request(["v1","profile","friends"]) }
     public func publicProfile(_ username: String) async throws -> Data {
