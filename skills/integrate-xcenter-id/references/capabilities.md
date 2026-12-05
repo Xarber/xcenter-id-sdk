@@ -1,6 +1,6 @@
 # Choose the X-Center ID capabilities your app needs
 
-Start with the [sign-in contract](integration.md). Request only the scopes needed for the feature. These capabilities work over HTTPS from any stack. The [public developer guide](https://id.xcenter.it/docs#manual) explains provider discovery and callback exchange.
+Start with the [sign-in contract](integration.md). Request only the scopes needed for the feature. Use the matching official SDK data client for supported operations. The HTTPS routes below describe the protocol and are useful when verifying an SDK call or when an operation is genuinely unsupported. The [public developer guide](https://id.xcenter.it/docs#manual) explains provider discovery and callback exchange.
 
 | Goal | Use |
 | --- | --- |

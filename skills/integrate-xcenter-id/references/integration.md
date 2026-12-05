@@ -12,9 +12,9 @@ If portal login, the callback host or DNS access is missing, name the exact bloc
 
 A DNS challenge proves control of the callback domain. It does not establish which installed mobile app receives the callback. Configure Apple Associated Domains and the apple-app-site-association file with the app's team ID and bundle ID, and Android intent filters and assetlinks.json with its package name and release certificate digest. Verify association on an installed development or release build. Sharing a callback with another product defeats product isolation.
 
-## Framework-neutral setup
+## Framework-neutral setup for unsupported SDK operations
 
-Use the [manual developer guide](https://id.xcenter.it/docs#manual) and its HTTPS examples. For Python, Go, Swift, Kotlin, or any other stack, choose an OpenID Connect library that supports issuer discovery, S256 PKCE, state, nonce and ID-token validation. There is no X-Center package to install for this path.
+Use the [official SDK](frameworks.md) first. The [manual developer guide](https://id.xcenter.it/docs#manual) and its HTTPS examples are a protocol reference and a fallback for genuinely unsupported stacks or operations under the [skill exception rule](../SKILL.md). For stacks such as Python or Go without an official package, use an OpenID Connect library that supports issuer discovery, S256 PKCE, state, nonce and ID-token validation. Swift, Kotlin, Dart and JavaScript have official SDKs.
 
 1. Register a Website backend for a server-owned HTTPS callback. A browser-only frontend can use a backend to own this exchange and create the product session. Use a Native registration only for a public client with an OS-verified HTTPS callback the product controls.
 2. Discover `https://id.xcenter.it/.well-known/openid-configuration`. Before opening authorization, create a short-lived transaction holding state, nonce, exact callback, expected client ID and original verifier.
@@ -24,15 +24,15 @@ Use the [manual developer guide](https://id.xcenter.it/docs#manual) and its HTTP
 
 Follow [session renewal and account UI](sessions-and-ui.md) for the preferred secure browser handoff and long-lived product sessions.
 
-## Optional Expo package
+## Required Expo package for Expo / React Native
 
 The [Expo package in the public SDK repository](https://github.com/Xarber/xcenter-id-sdk/tree/main/packages/expo) is `@authnjs/expo`. It currently targets React 19, React Native >=0.83 <0.89 and Expo 58 authentication modules. Read its package.json and installed target versions. Install from a checkout of the GitHub repository or a verified package archive. Do not embed a private repository access token into the target app or a package URL.
 
-AccountEntry from @authnjs/expo renders the reusable account entry UI. RegisteredAppSignIn from @authnjs/expo/registered-signin starts the native flow. authorizeNative from @authnjs/expo/authorize-native uses Expo AuthSession with S256, a cryptographically generated nonce and an HTTPS native return. It requests openid and returns code, verifier, nonce and redirectUri. Cancellation returns null. It does not establish the product session.
+Mount AccountOverview from @authnjs/expo/account-overview in Settings. Use createExpoOAuth from @authnjs/expo/oauth for supported native authentication and refresh, and the official SDK client for data. AccountEntry from @authnjs/expo provides a reusable standalone entry UI when needed. RegisteredAppSignIn from @authnjs/expo/registered-signin starts the native flow. authorizeNative from @authnjs/expo/authorize-native uses Expo AuthSession with S256, a cryptographically generated nonce and an HTTPS native return. It requests openid and returns code, verifier, nonce and redirectUri. Cancellation returns null. It does not establish the product session.
 
 For a product backend, prefer letting that backend create and retain the one-time authorization transaction, open its authorization start in the system browser, validate the exact callback, and redeem the code with its own verifier and credentials. Use a one-time return bound to the app's initial verifier to deliver the product session to the native app. An app-supplied expected nonce at completion is not a replacement for a backend-retained pre-authorization nonce.
 
-For a registered public native client, send client_id, code, code_verifier, exact redirect_uri and grant_type=authorization_code to the issuer token endpoint discovered from its exact issuer URL. An established OIDC library must validate the ID token with the nonce created before this flow. If a product backend accepts that result, bind it to its own prior transaction and expected audience, or let the backend own authorization. Never accept an arbitrary user-supplied subject or decode an ID token without validating it. Store product sessions with SecureStore or equivalent OS-backed storage.
+For a registered public native client, use the SDK-managed code exchange and ID token validation with the nonce created before this flow. The protocol uses client_id, code, code_verifier, exact redirect_uri and grant_type=authorization_code at the discovered issuer token endpoint. If a product backend accepts that result, bind it to its own prior transaction and expected audience, or let the backend own authorization. Never accept an arbitrary user-supplied subject or decode an ID token without validating it. Store product sessions with SecureStore or equivalent OS-backed storage.
 
 ## API and identity boundaries
 
