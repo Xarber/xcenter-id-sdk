@@ -1,3 +1,5 @@
+import type {AccountIssue, ConnectionStatus} from '@xcenter-id/client';
+
 export type OverviewProfile = {
   name: string;
   username: string;
@@ -20,6 +22,8 @@ export class AccountOverview extends HTMLElement {
   syncOptions: readonly OverviewSyncOption[];
   signIn?: () => void | Promise<void>;
   signOut?: () => void | Promise<void>;
+  accountIssue: AccountIssue | null;
+  set checkConnection(value: (()=>Promise<ConnectionStatus>) | undefined);
 }
 
 declare global {

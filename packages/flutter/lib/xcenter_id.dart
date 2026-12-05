@@ -2,6 +2,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'data_client.dart';
 
 export 'browser_sign_in.dart';
 export 'data_client.dart';
@@ -30,10 +31,12 @@ class AccountOverview extends StatefulWidget {
   final Future<void> Function() signIn;
   final Future<void> Function() signOut;
   final Widget? settings;
+  final XCenterConnectionStatus connectionStatus;
 
   const AccountOverview({
     super.key, required this.profile, required this.clientId,
     required this.signIn, required this.signOut, this.settings,
+    this.connectionStatus = XCenterConnectionStatus.active,
   });
 
   @override
@@ -59,6 +62,7 @@ class _AccountOverviewState extends State<AccountOverview> {
   Widget build(BuildContext context) {
     final profile = widget.profile;
     final colors = Theme.of(context).colorScheme;
+    final blocked = widget.connectionStatus == XCenterConnectionStatus.emailReauthorizationRequired;
     return Card(
       color: colors.primaryContainer,
       child: Padding(
@@ -75,12 +79,25 @@ class _AccountOverviewState extends State<AccountOverview> {
                 child: const Text('Continue with X-Center ID'),
               ),
             ] else ...[
-              _Identity(profile),
+              _Identity(profile, showPhoto: !blocked),
+              if (blocked) Card.outlined(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Email required to continue', style: Theme.of(context).textTheme.titleSmall),
+                      const Text('Reauthorize X-Center ID to share an email address this app accepts.'),
+                      OutlinedButton(onPressed: _busy ? null : _signIn, child: const Text('Reauthorize')),
+                    ],
+                  ),
+                ),
+              ),
               OutlinedButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (_) => _Details(
                     profile: profile, clientId: widget.clientId,
-                    signOut: widget.signOut, settings: widget.settings,
+                    signOut: widget.signOut, settings: widget.settings, showPhoto: !blocked,
                   ),
                 )),
                 child: const Text('Manage account & data →'),
@@ -97,13 +114,14 @@ class _AccountOverviewState extends State<AccountOverview> {
 
 class _Identity extends StatelessWidget {
   final OverviewProfile profile;
-  const _Identity(this.profile);
+  final bool showPhoto;
+  const _Identity(this.profile, {this.showPhoto = true});
 
   @override
   Widget build(BuildContext context) {
     final picture = profile.picture;
-    final avatar = profile.avatar ?? (picture != null && picture.scheme == 'https' && picture.userInfo.isEmpty
-      ? NetworkImage(picture.toString()) : null);
+    final avatar = showPhoto ? (profile.avatar ?? (picture != null && picture.scheme == 'https' && picture.userInfo.isEmpty
+      ? NetworkImage(picture.toString()) : null)) : null;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -133,9 +151,10 @@ class _Details extends StatefulWidget {
   final String clientId;
   final Future<void> Function() signOut;
   final Widget? settings;
+  final bool showPhoto;
 
   const _Details({
-    required this.profile, required this.clientId, required this.signOut, this.settings,
+    required this.profile, required this.clientId, required this.signOut, this.settings, required this.showPhoto,
   });
 
   @override
@@ -172,7 +191,7 @@ class _DetailsState extends State<_Details> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          _Identity(widget.profile),
+          _Identity(widget.profile, showPhoto: widget.showPhoto),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton(

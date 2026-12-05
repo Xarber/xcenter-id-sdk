@@ -1,8 +1,26 @@
 export const issuer = 'https://id.xcenter.it';
 
+export function getAccountIssue(error) {
+  const reason=error?.error_description??error?.body?.error_description??
+    (Array.isArray(error?.cause)?error.cause.find(item=>item?.scheme==='bearer')?.parameters?.error_description:undefined);
+  return reason==='email_reauthorization_required'?reason:undefined;
+}
+
+export async function readConnectionStatus(readProfile) {
+  try {
+    await readProfile();
+    return 'active';
+  } catch (error) {
+    const issue=getAccountIssue(error);
+    if(issue)return issue;
+    throw error;
+  }
+}
+
 export class XCenterError extends Error {
   constructor(status, body, retryAfter) {
-    super(typeof body?.error === 'string' ? body.error : `X-Center ID request failed (HTTP ${status}).`);
+    super(getAccountIssue({body})?'This app needs an eligible email address. Reauthorize to choose one.':
+      typeof body?.error === 'string' ? body.error : `X-Center ID request failed (HTTP ${status}).`);
     this.name = 'XCenterError';
     this.status = status;
     this.body = body;
@@ -174,6 +192,7 @@ export function createUserClient({clientId, getAccessToken, fetch} = {}) {
     },
     accountOverview: ({signal}={}) => request('/v1/account/overview',{signal}),
     userInfo: ({signal} = {}) => request('/me', {signal}),
+    connectionStatus: ({signal} = {}) => readConnectionStatus(()=>request('/me',{signal})),
     avatar: ({signal} = {}) => request('/v1/profile/avatar', {signal, binary:true}),
     friends: ({signal} = {}) => request('/v1/profile/friends', {signal}),
     records: createRecords(request, clientId),

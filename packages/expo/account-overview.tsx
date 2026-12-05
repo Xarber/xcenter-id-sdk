@@ -1,6 +1,6 @@
-import type { AccountSummary, PublicProfileField, UserClient } from '@xcenter-id/client';
-import { useRef, useState, type ReactNode } from 'react';
-import { Image, Linking, Platform, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, type ImageSourcePropType } from 'react-native';
+import type { AccountIssue, AccountSummary, ConnectionStatus, PublicProfileField, UserClient } from '@xcenter-id/client';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState, Image, Linking, Platform, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, type ImageSourcePropType } from 'react-native';
 import {dismissAuthSession,openAuthSessionAsync} from 'expo-web-browser';
 import {authorizeNative} from './authorize-native';
 import {authorizeIOSBackend,type IOSBackendSignIn} from './backend-signin';
@@ -36,7 +36,9 @@ export type AccountOverviewProps = {
   syncOptions?: readonly OverviewSyncOption[];
   settings?: ReactNode;
   accountSummary?: AccountSummary;
-  accountClient?: Pick<UserClient,"account">;
+  accountClient?: Pick<UserClient,"account"> & Partial<Pick<UserClient,"connectionStatus">>;
+  accountIssue?: AccountIssue | null;
+  checkConnection?: () => Promise<ConnectionStatus>;
   onOpenSettings?: () => void;
   onManageAccount?: () => void | Promise<void>;
 };
@@ -54,16 +56,43 @@ function storageAmount(bytes:number){
   return (Math.round(value*10)/10)+' '+units[index];
 }
 
-export function AccountOverview({profile,clientId,signIn,iosBackendSignIn,webSignIn,onSignIn,onSignOut,syncOptions=[],settings,accountSummary,accountClient,onOpenSettings,onManageAccount}:AccountOverviewProps) {
+export function AccountOverview({profile,clientId,signIn,iosBackendSignIn,webSignIn,onSignIn,onSignOut,syncOptions=[],settings,accountSummary,accountClient,accountIssue,checkConnection,onOpenSettings,onManageAccount}:AccountOverviewProps) {
   const palette=useColorScheme()==='dark'?palettes.dark:palettes.light;
   const [pictureFailed,setPictureFailed]=useState<ImageSourcePropType>();
   const [error,setError]=useState('');
   const [details,setDetails]=useState(false);
   const [pending,setPending]=useState(false);
+  const [checkedIssue,setCheckedIssue]=useState<AccountIssue>();
+  const issue=accountIssue===undefined?checkedIssue:accountIssue;
+  const username=profile?.username;
+  const probe=checkConnection??accountClient?.connectionStatus;
+  const check=useRef(probe);
+  check.current=probe;
+  const checking=!!probe;
   const signingIn=useRef(false);
   const backend=Platform.OS==='ios'?iosBackendSignIn:undefined;
   const website=Platform.OS==='web'?webSignIn:undefined;
   const native=Platform.OS==='ios'||Platform.OS==='android'?signIn:undefined;
+  useEffect(()=>{
+    setCheckedIssue(undefined);
+    if(!username||!checking||accountIssue!==undefined)return;
+    let active=true, busy=false;
+    async function refresh(){
+      if(busy)return;
+      busy=true;
+      try{
+        const status=await check.current?.();
+        if(active)setCheckedIssue(status==='email_reauthorization_required'?status:undefined);
+      }catch{}finally{busy=false;}
+    }
+    void refresh();
+    const timer=setInterval(()=>{if(AppState.currentState==='active')void refresh();},60_000);
+    const listener=AppState.addEventListener('change',state=>{if(state==='active')void refresh();});
+    const onFocus=()=>void refresh();
+    if(Platform.OS==='web')window.addEventListener('focus',onFocus);
+    return ()=>{active=false;clearInterval(timer);listener.remove();if(Platform.OS==='web')window.removeEventListener('focus',onFocus);};
+  },[username,checking,accountIssue!==undefined]);
+  useEffect(()=>{if(issue)setPictureFailed(undefined);},[issue]);
 
   async function start(){
     if(signingIn.current)return;
@@ -117,7 +146,12 @@ export function AccountOverview({profile,clientId,signIn,iosBackendSignIn,webSig
     {(onSignIn||native||backend||website)&&action(pending?'Opening sign-in…':'Continue with X-Center ID',()=>void start())}
     {!!error&&<Text accessibilityRole="alert" style={{color:palette.ink}}>{error}</Text>}
   </View>;
-  const showPhoto=profile.photo&&profile.photo!==pictureFailed;
+  const warning=issue&&<View style={[styles.action,{alignItems:'flex-start',gap:6,backgroundColor:palette.panel,borderColor:palette.line}]}>
+    <Text accessibilityRole="alert" style={[styles.actionLabel,{color:palette.ink}]}>Email required to continue</Text>
+    <Text style={{color:palette.muted}}>Reauthorize X-Center ID to share an email address this app accepts.</Text>
+    {(onSignIn||native||backend||website)&&action('Reauthorize',()=>void start())}
+  </View>;
+  const showPhoto=!issue&&profile.photo&&profile.photo!==pictureFailed;
   const identity=<>
       <View style={styles.identity}>
         {showPhoto?<Image source={profile.photo} accessibilityLabel="Profile photo" style={styles.avatar} onError={()=>setPictureFailed(profile.photo)}/>:
@@ -138,7 +172,7 @@ export function AccountOverview({profile,clientId,signIn,iosBackendSignIn,webSig
   const app=clientId??signIn?.clientId;
   return <View style={styles.overview}>
     <View style={[styles.hero,{backgroundColor:palette.hero}]}>
-      {brand}{identity}
+      {brand}{identity}{warning}
       {action('Manage account & data →',()=>void manageAccount())}
       {!details&&!!error&&<Text accessibilityRole="alert" style={{color:palette.ink}}>{error}</Text>}
     </View>
@@ -146,7 +180,7 @@ export function AccountOverview({profile,clientId,signIn,iosBackendSignIn,webSig
       <ScrollView style={{backgroundColor:palette.panel}} contentContainerStyle={styles.sheet}>
         {action('Back to settings',()=>setDetails(false))}
         <View style={[styles.hero,{backgroundColor:palette.hero}]}>
-          {brand}{identity}
+          {brand}{identity}{warning}
           <View style={styles.badges}>
             {action('Open dashboard',()=>void open('https://id.xcenter.it/dashboard'))}
             {app&&action('Manage app',()=>void open('https://id.xcenter.it/permissions/'+encodeURIComponent(app)))}

@@ -1,4 +1,5 @@
-import type {Options, RevisionOptions, UserInfo} from '@xcenter-id/client';
+import type {ConnectionStatus, Options, RevisionOptions, UserInfo} from '@xcenter-id/client';
+export {getAccountIssue} from '@xcenter-id/client';
 export * from './data.js';
 export * from './refresh.js';
 
@@ -23,6 +24,7 @@ export function createXCenterOIDC(options?:ServerConfigOptions):Promise<{
   beginDevice():Promise<{userCode:string;verificationUrl:string;transaction:DeviceTransaction}>;
   completeDevice(transaction:DeviceTransaction,options?:Options):Promise<{tokens:Tokens;identity:UserInfo}>;
   userInfo(accessToken:string,subject:string):Promise<UserInfo>;
+  connectionStatus(accessToken:string,subject:string):Promise<ConnectionStatus>;
   refresh(refreshToken:string):Promise<Tokens>;
   issuerSignOutURL():URL;
   revoke(token:string,tokenTypeHint?:'access_token'|'refresh_token'):Promise<void>;

@@ -35,6 +35,7 @@ fun AccountOverview(
     signIn: suspend () -> Unit,
     signOut: suspend () -> Unit,
     modifier: Modifier = Modifier,
+    connectionStatus: XCenterConnectionStatus = XCenterConnectionStatus.ACTIVE,
     settings: @Composable ColumnScope.() -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -70,7 +71,10 @@ fun AccountOverview(
                 Text("Sign in or create an account")
                 Button(onClick = { perform(signIn) }, enabled = !busy) { Text("Continue with X-Center ID") }
             } else {
-                Identity(profile)
+                Identity(profile, connectionStatus == XCenterConnectionStatus.ACTIVE)
+                if (connectionStatus == XCenterConnectionStatus.EMAIL_REAUTHORIZATION_REQUIRED) {
+                    EmailWarning(busy) { perform(signIn) }
+                }
                 OutlinedButton(onClick = { details = true }, enabled = !busy) { Text("Manage account & data →") }
             }
             if (!details || profile == null) error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -85,7 +89,10 @@ fun AccountOverview(
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(onClick = { details = false }, enabled = !busy) { Text("Back to settings") }
-                Identity(profile)
+                Identity(profile, connectionStatus == XCenterConnectionStatus.ACTIVE)
+                if (connectionStatus == XCenterConnectionStatus.EMAIL_REAUTHORIZATION_REQUIRED) {
+                    EmailWarning(busy) { perform(signIn) }
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { perform { uriHandler.openUri("https://id.xcenter.it/dashboard") } }, enabled = !busy) {
                         Text("Open dashboard")
@@ -106,9 +113,20 @@ fun AccountOverview(
 }
 
 @Composable
-private fun Identity(profile: OverviewProfile) {
+private fun EmailWarning(busy: Boolean, reauthorize: () -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Email required to continue", style = MaterialTheme.typography.titleSmall)
+            Text("Reauthorize X-Center ID to share an email address this app accepts.")
+            OutlinedButton(onClick = reauthorize, enabled = !busy) { Text("Reauthorize") }
+        }
+    }
+}
+
+@Composable
+private fun Identity(profile: OverviewProfile, showPhoto: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        val photo = profile.picture?.takeIf { it.scheme == "https" && it.userInfo == null }
+        val photo = profile.picture?.takeIf { showPhoto && it.scheme == "https" && it.userInfo == null }
         SubcomposeAsyncImage(
             model = photo, contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.size(52.dp).clip(CircleShape),

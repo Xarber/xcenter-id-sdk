@@ -13,8 +13,10 @@ import kotlin.io.encoding.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 
-class XCenterOAuthException(val status: Int, val code: String?) :
-    java.io.IOException("X-Center ID OAuth request failed (HTTP $status).")
+class XCenterOAuthException(val status: Int, val code: String?, val description: String? = null) :
+    java.io.IOException("X-Center ID OAuth request failed (HTTP $status).") {
+    val emailReauthorizationRequired get() = description == "email_reauthorization_required"
+}
 
 /** Network methods are blocking. Use an IO dispatcher on Android. */
 class XCenterOAuth internal constructor(
@@ -147,7 +149,8 @@ class XCenterOAuth internal constructor(
             val status=connection.responseCode
             if(status !in 200..299) {
                 val payload=connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                throw XCenterOAuthException(status,payload?.let { runCatching { JSONObject(it).optString("error") }.getOrNull() })
+                val error = payload?.let { runCatching { JSONObject(it) }.getOrNull() }
+                throw XCenterOAuthException(status, error?.optString("error"), error?.optString("error_description"))
             }
             return JSONObject(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
         } finally {connection.disconnect()}

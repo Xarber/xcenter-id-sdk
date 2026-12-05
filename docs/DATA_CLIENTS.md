@@ -93,3 +93,11 @@ Record list and get results include `sha256`, the lowercase SHA-256 of the UTF-8
 Use independent X-Center ID mail-client credentials for [IMAP and SMTP](MAIL_CLIENTS.md). User OAuth tokens and service database keys cannot authenticate to the mailbox.
 
 Global quotas and per-account quota overrides are administrator operations. Developer app storage policy is managed in the account dashboard. See the [provider storage administration contract](https://github.com/Xarber/xcenter-id/blob/testing/docs/STORAGE_DEFAULTS.md) for role, confirmation, and endpoint details. The normal delegated SDK deliberately retains its app-scoped permission boundary.
+
+## Recovering a connection that needs an eligible email
+
+Call `userClient.connectionStatus()` on each Account Overview entry and on foreground. It returns `active` or `email_reauthorization_required`. An expired or revoked session and transport errors still propagate normally. On Node.js, use `oidc.connectionStatus(accessToken, subject)` with the subject previously validated for the app's session. When credentials are behind your app backend, expose only the status through your own authenticated session endpoint. Use `getAccountIssue(error)` to recognize the same issue on UserInfo or token refresh.
+
+Give Expo Account Overview a `checkConnection` callback or a full `accountClient`. For the web component set `checkConnection` to a callback. The component checks on entry, on foreground and once per minute while active. Set `accountIssue` directly when the app already owns the status. Swift, Kotlin and Flutter integrations call `connectionStatus()` on their data client and pass the result to Account Overview. The Reauthorize action runs the existing secure sign-in handler.
+
+On `email_reauthorization_required`, keep the product session, last known non-sensitive profile and saved credentials. Pause protected data requests and hide the protected avatar. Resume and reload the avatar once the status is active. The app can regain access if the developer relaxes the restriction or the same address is verified again on the same account. If the user authorizes a different email, validate issuer and subject before updating the existing identity and credentials. Use the normal sign-out flow for deliberate disconnects and handle definitive grant expiration separately.

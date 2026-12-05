@@ -5,6 +5,7 @@ import Security
 public enum XCenterOAuthFailure: Error {
     case invalidConfiguration, invalidCallback, invalidToken, expired, unsupported
     case http(Int, String?)
+    case emailReauthorizationRequired
 }
 
 public struct XCenterOAuthTransaction: Codable {
@@ -167,7 +168,12 @@ public final class XCenterOAuth {
         let (body,response)=try await session.data(for:request,delegate:RejectRedirects())
         guard let http=response as? HTTPURLResponse else { throw XCenterOAuthFailure.invalidToken }
         let json=(try? JSONSerialization.jsonObject(with:body)) as? [String:Any]
-        guard (200..<300).contains(http.statusCode) else { throw XCenterOAuthFailure.http(http.statusCode,json?["error"] as? String) }
+        guard (200..<300).contains(http.statusCode) else {
+            if json?["error_description"] as? String == XCenterConnectionStatus.emailReauthorizationRequired.rawValue {
+                throw XCenterOAuthFailure.emailReauthorizationRequired
+            }
+            throw XCenterOAuthFailure.http(http.statusCode,json?["error"] as? String)
+        }
         guard let json else { throw XCenterOAuthFailure.invalidToken }
         return json
     }
