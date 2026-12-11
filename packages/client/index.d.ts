@@ -47,7 +47,7 @@ export interface FileTransfers<File> {
   complete(id:string,options?:Options):Promise<{id:string}>;
   cancel(id:string,options?:Options):Promise<{ok:true}>;
 }
-export type LibraryKind = 'library'|'photos'|'music'|'recordings'|'notes'|'pdfs'|'code'|'zip';
+export type LibraryKind = 'library'|'photos'|'music'|'recordings'|'notes'|'pdfs'|'code'|'zip'|'apps'|'vector'|'models'|'spreadsheets'|'presentations';
 export type AppFolder = {id:string;name:string;kind?:LibraryKind;browseable:boolean;editable?:boolean;writable?:boolean;created:number;size:number};
 export type AppFolderInput = {name:string;folder?:string|null;kind?:'regular'|LibraryKind;browseable?:boolean;editable?:boolean;writable?:boolean};
 export type AppUpload = ChunkedFile & {browseable?:boolean;editable?:boolean;writable?:boolean};

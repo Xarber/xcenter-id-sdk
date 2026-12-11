@@ -99,3 +99,5 @@ Each returned snapshot has an `id` UUID and a lowercase `sha256` manifest finger
 ### Writable file access on the upcoming provider revision
 
 An app can add `writable: true` to an upload or visibility update when both `browseable` and `editable` are true. This explicitly permits the account holder to replace that one file. Existing app files default to Writable off. The grant does not authorize creation of other items or app-wide writes. Revoking a grant blocks commit of an unfinished replacement. Older provider revisions do not implement Writable, so check the provider deployment before relying on it.
+
+Provider versions with expanded library support also accept `apps`, `vector`, `models`, `spreadsheets` and `presentations`. Request the matching `manage_app_libraries`, `manage_vector_libraries`, `manage_model_libraries`, `manage_spreadsheet_libraries` or `manage_presentation_libraries` scope. File preview coverage and size limits depend on the provider version, and downloads preserve the original bytes. See the [provider format reference](https://github.com/Xarber/xcenter-id/blob/testing/docs/APP_CONTAINER_FILES.md).
