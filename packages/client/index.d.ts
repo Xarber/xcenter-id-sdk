@@ -50,9 +50,9 @@ export interface FileTransfers<File> {
 export type LibraryKind = 'library'|'photos'|'music'|'recordings'|'notes'|'pdfs'|'code'|'zip';
 export type AppFolder = {id:string;name:string;kind?:LibraryKind;browseable:boolean;created:number;size:number};
 export type AppFolderInput = {name:string;folder?:string|null;kind?:'regular'|LibraryKind;browseable?:boolean};
-export type AppUpload = ChunkedFile & {browseable?:boolean;editable?:boolean};
+export type AppUpload = ChunkedFile & {browseable?:boolean;editable?:boolean;writable?:boolean};
 export type ServiceUpload = {name:string;size:number};
-export type AppFileEntry = FileEntry & {browseable:boolean;editable:boolean};
+export type AppFileEntry = FileEntry & {browseable:boolean;editable:boolean;writable?:boolean};
 export interface ContainerFiles<File> {
   transfers:FileTransfers<File>;
   uploadChunks(file:File,readChunk:(offset:number,length:number)=>string|Promise<string>,options?:Options & {id?:string;onProgress?:(progress:UploadProgress)=>void}):Promise<{id:string}>;
@@ -66,7 +66,7 @@ export interface UserAppFiles extends ContainerFiles<AppUpload> {
   createFolder(folder:AppFolderInput,options?:Options):Promise<{id:string}>;
   updateFolder(id:string,patch:Partial<AppFolderInput>,options?:Options):Promise<{ok:true;parent?:string|null;kind?:'regular'|LibraryKind}>;
   deleteFolder(id:string,options?:Options & {recursive?:boolean}):Promise<{ok:true}>;
-  setVisibility(id:string,visibility:{browseable:boolean;editable?:boolean},options?:Options):Promise<{ok:true}>;
+  setVisibility(id:string,visibility:{browseable:boolean;editable?:boolean;writable?:boolean},options?:Options):Promise<{ok:true}>;
   setBrowseable(id:string,browseable:boolean,options?:Options):Promise<{ok:true}>;
 }
 export interface PeerSession {id:string;proof:string;expiresIn:number}

@@ -223,16 +223,18 @@ public struct XCenterDataClient {
     public func setAppFileBrowseable(_ id:String,browseable:Bool) async throws -> Data {
         try await setAppFileVisibility(id,browseable:browseable)
     }
-    public func setAppFileVisibility(_ id:String,browseable:Bool,editable:Bool? = nil) async throws -> Data {
+    public func setAppFileVisibility(_ id:String,browseable:Bool,editable:Bool? = nil,writable:Bool? = nil) async throws -> Data {
         guard !service else { throw URLError(.userAuthenticationRequired) }
         var body = ["browseable":browseable]
         if let editable { body["editable"] = editable }
+        if let writable { body["writable"] = writable }
         return try await request(appFilePath([id]),method:"PUT",body:JSONEncoder().encode(body))
     }
-    public func startAppUpload(name:String,size:Int64,browseable:Bool = false,editable:Bool = false,folder:String? = nil) async throws -> Data {
+    public func startAppUpload(name:String,size:Int64,browseable:Bool = false,editable:Bool = false,folder:String? = nil,writable:Bool? = nil) async throws -> Data {
         guard !service || folder == nil else { throw URLError(.userAuthenticationRequired) }
         var body:[String:Any] = ["name":name,"size":size,"browseable":browseable,"editable":editable]
         if let folder { body["folder"] = folder }
+        if let writable { body["writable"] = writable }
         return try await request(appFilePath(["uploads"]),method:"POST",body:JSONSerialization.data(withJSONObject:body))
     }
     public func appUploadStatus(_ id:String) async throws -> Data {

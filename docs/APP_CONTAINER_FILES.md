@@ -1,6 +1,6 @@
 # App container files
 
-Save a backup inside the app's own branded folder using a user token with `app_data`. Use a verified app's database key on a backend for files owned by the service. The two quotas and file lists are separate. A user upload can opt into **Browseable** so the account holder can download that file from their dashboard. Keep this off for private application state. Add `editable: true` only with `browseable: true` when the account holder should also be able to rename, replace or delete that file. Service files stay private.
+Save a backup inside the app's own branded folder using a user token with `app_data`. Use a verified app's database key on a backend for files owned by the service. The two quotas and file lists are separate. A user upload can opt into **Browseable** so the account holder can download that file from their dashboard. Keep this off for private application state. Add `editable: true` only with `browseable: true` when the account holder should also be able to rename or delete that file. Service files stay private.
 
 ## JavaScript, TypeScript, and Expo
 
@@ -73,7 +73,7 @@ Use `XCenterDataClient` for user files and `XCenterServiceRecords` from the serv
 
 Swift returns `Data`. The Kotlin user adapter returns `ByteArray`; its server adapter decodes JSON operations to `JSONObject` and returns `ByteArray` for downloads. Dart returns `Uint8List`. For large downloads with native runtimes use a streaming HTTP transport against the [binary API](https://id.xcenter.it/docs/sdk/download-app-file). Ordinary account folder listing results also include a recursive `size` on each folder row.
 
-`setBrowseable(id, false)` clears both flags. Use `setVisibility(id, {browseable: true, editable: false})` to keep a file readable while revoking writes and deletion. The service namespace remains private. The flags grant the account holder access through their dashboard. Apps should treat an editable file as user-controlled and handle changed bytes, a renamed file, or a missing ID.
+`setBrowseable(id, false)` clears both flags. Use `setVisibility(id, {browseable: true, editable: false})` to keep a file readable while revoking rename and deletion. The service namespace remains private. The flags grant the account holder access through their dashboard. Apps should treat an editable file as user-controlled and handle changed bytes, a renamed file, or a missing ID.
 
 ## File hashes and metadata
 
@@ -95,3 +95,7 @@ Enable backups and a compatibility version in Developer Apps → Storage. With t
 The developer can limit backups to approved collection names or exact `collection/recordId` selections, and choose no files, all files, Browseable files, or Browseable + Editable files. Check the snapshot's `selection` before describing a restore to users. Restoring a filtered category updates only captured items.
 
 Each returned snapshot has an `id` UUID and a lowercase `sha256` manifest fingerprint. Use the ID for restore and deletion. Compare hashes within the same account and app to identify matching captured versions and policy. The hash can match across distinct IDs. See [backup fields](https://id.xcenter.it/docs/sdk/list-app-backups) and [encryption](https://id.xcenter.it/docs/encryption).
+
+### Writable file access on the upcoming provider revision
+
+An app can add `writable: true` to an upload or visibility update when both `browseable` and `editable` are true. This explicitly permits the account holder to replace that one file. Existing app files default to Writable off. The grant does not authorize creation of other items or app-wide writes. Revoking a grant blocks commit of an unfinished replacement. Older provider revisions do not implement Writable, so check the provider deployment before relying on it.

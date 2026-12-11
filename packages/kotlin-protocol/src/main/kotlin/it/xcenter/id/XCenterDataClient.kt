@@ -98,10 +98,10 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
     fun deleteAppFile(id: String) = send("$appFiles/${segment(id,36)}","DELETE")
     fun setAppFileBrowseable(id: String, browseable: Boolean) =
         setAppFileVisibility(id,browseable)
-    fun setAppFileVisibility(id: String, browseable: Boolean, editable: Boolean? = null) =
-        send("$appFiles/${segment(id,36)}","PUT",JSONObject().put("browseable",browseable).putOpt("editable",editable))
-    fun startAppUpload(name: String, size: Long, browseable: Boolean = false, editable: Boolean = false, folder: String? = null) =
-        send("$appFiles/uploads","POST",JSONObject().put("name",name).put("size",size).put("browseable",browseable).put("editable",editable).putOpt("folder",folder))
+    fun setAppFileVisibility(id: String, browseable: Boolean, editable: Boolean? = null, writable: Boolean? = null) =
+        send("$appFiles/${segment(id,36)}","PUT",JSONObject().put("browseable",browseable).putOpt("editable",editable).putOpt("writable",writable))
+    fun startAppUpload(name: String, size: Long, browseable: Boolean = false, editable: Boolean = false, folder: String? = null, writable: Boolean? = null) =
+        send("$appFiles/uploads","POST",JSONObject().put("name",name).put("size",size).put("browseable",browseable).put("editable",editable).putOpt("folder",folder).putOpt("writable",writable))
     fun appUploadStatus(id: String) = send("$appFiles/uploads/${segment(id,36)}")
     fun appendAppUpload(id: String, position: Long, content: ByteArray) =
         send("$appFiles/uploads/${segment(id,36)}","PUT",JSONObject().put("position",position).put("content",Base64.encode(content)))
