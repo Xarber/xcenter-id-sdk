@@ -1,6 +1,6 @@
 # App container files
 
-Save a backup inside the app's own branded folder using a user token with `app_data`. Use a verified app's database key on a backend for files owned by the service. The two quotas and file lists are separate. A user upload can opt into **Browseable** so the account holder can download that file from their dashboard. Keep this off for private application state. Add `editable: true` only with `browseable: true` when the account holder should also be able to rename or delete that file. Service files stay private.
+Save a backup inside the app's own branded folder using a user token with `app_data`. Use a verified app's database key on a backend for files owned by the service. The two quotas and file lists are separate. A user upload can opt into **Browseable** so the account holder can download that file from their dashboard. Keep this off for private application state. Add `editable: true` only with `browseable: true` when the account holder should also be able to rename or delete that file. Service files stay private. Add `writable: true` together with both flags when the account holder should be able to replace existing file contents.
 
 ## JavaScript, TypeScript, and Expo
 
@@ -22,7 +22,7 @@ The low-level `transfers` object has these operations.
 
 | Operation | Arguments | Response |
 | --- | --- | --- |
-| `start` | `{name, size, browseable?, editable?}`, optional request options | `{id, chunkSize}` |
+| `start` | `{name, size, folder?, browseable?, editable?, writable?}`, optional request options | `{id, chunkSize}` |
 | `status` | ID, optional request options | `{id, size, chunkSize, received, committed}` |
 | `append` | ID, `{position, content}`, optional request options | `{received}` |
 | `complete` | ID, optional request options | `{id}` |
@@ -32,7 +32,7 @@ Request options support `signal`. Use `chunkSize` until the last chunk, which ca
 
 ## Folders and libraries in a linked account
 
-User app containers support regular folders and libraries. Pass a folder ID when listing contents or reserving an upload. Database keys for service storage do not grant access to user folders or libraries.
+User app containers support regular folders and libraries. On providers that support folder and root grants, set all three flags on a folder to grant account-holder creation within it. Each folder ancestor must also be Writable. Children with lower explicit grants retain them. Root creation defaults to disabled and must be granted separately with `user.appFiles.setRootAccess(true)`. Read the grant with `getRootAccess()`. Swift, Kotlin and Dart expose `getAppRootAccess` and `setAppRootAccess`. Pass a folder ID when listing contents or reserving an upload. Database keys for service storage do not grant access to user folders or libraries.
 
 ```js
 const { id } = await user.appFiles.createFolder({

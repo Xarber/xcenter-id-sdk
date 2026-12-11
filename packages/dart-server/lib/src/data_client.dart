@@ -88,10 +88,15 @@ class XCenterDataClient {
   Future<Uint8List> requestAppBackupRestore(String id) => _send('/v1/apps/${_segment(_own,100)}/backups/${_segment(id,36)}/restore', method: 'POST', body: {});
   Future<Uint8List> listAppFiles({String? cursor, String? folder}) =>
       _send(_appFiles, query: {if (cursor != null) 'cursor': cursor, if (folder != null) 'folder': folder});
-  Future<Uint8List> createAppFolder(String name, {String? parent, String? kind, bool? browseable}) =>
+  Future<Uint8List> getAppRootAccess() => _send('$_appFiles/access');
+  Future<Uint8List> setAppRootAccess(bool rootWritable) =>
+      _send('$_appFiles/access', method: 'PUT', body: {'rootWritable': rootWritable});
+  Future<Uint8List> createAppFolder(String name,
+      {String? parent, String? kind, bool? browseable, bool? editable, bool? writable}) =>
       _send('$_appFiles/folders', method: 'POST', body: {
         'name': name, if (parent != null) 'folder': parent,
         if (kind != null) 'kind': kind, if (browseable != null) 'browseable': browseable,
+        if (editable != null) 'editable': editable, if (writable != null) 'writable': writable,
       });
   Future<Uint8List> updateAppFolder(String id, Map<String, Object?> patch) =>
       _send('$_appFiles/folders/${_segment(id,36)}', method: 'PATCH', body: patch);

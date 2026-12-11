@@ -48,8 +48,8 @@ export interface FileTransfers<File> {
   cancel(id:string,options?:Options):Promise<{ok:true}>;
 }
 export type LibraryKind = 'library'|'photos'|'music'|'recordings'|'notes'|'pdfs'|'code'|'zip';
-export type AppFolder = {id:string;name:string;kind?:LibraryKind;browseable:boolean;created:number;size:number};
-export type AppFolderInput = {name:string;folder?:string|null;kind?:'regular'|LibraryKind;browseable?:boolean};
+export type AppFolder = {id:string;name:string;kind?:LibraryKind;browseable:boolean;editable?:boolean;writable?:boolean;created:number;size:number};
+export type AppFolderInput = {name:string;folder?:string|null;kind?:'regular'|LibraryKind;browseable?:boolean;editable?:boolean;writable?:boolean};
 export type AppUpload = ChunkedFile & {browseable?:boolean;editable?:boolean;writable?:boolean};
 export type ServiceUpload = {name:string;size:number};
 export type AppFileEntry = FileEntry & {browseable:boolean;editable:boolean;writable?:boolean};
@@ -62,7 +62,9 @@ export interface ContainerFiles<File> {
   delete(id:string,options?:Options):Promise<{ok:true}>;
 }
 export interface UserAppFiles extends ContainerFiles<AppUpload> {
-  list(options?:PageOptions & {folder?:string|null}):Promise<{files:AppFileEntry[];folders:AppFolder[];breadcrumbs:Omit<AppFolder,'size'>[];nextCursor:string|null}>;
+  list(options?:PageOptions & {folder?:string|null}):Promise<{files:AppFileEntry[];folders:AppFolder[];breadcrumbs:Omit<AppFolder,'size'>[];rootWritable?:boolean;canUpload?:boolean;canCreate?:boolean;nextCursor:string|null}>;
+  getRootAccess(options?:Options):Promise<{rootWritable:boolean}>;
+  setRootAccess(rootWritable:boolean,options?:Options):Promise<{rootWritable:boolean}>;
   createFolder(folder:AppFolderInput,options?:Options):Promise<{id:string}>;
   updateFolder(id:string,patch:Partial<AppFolderInput>,options?:Options):Promise<{ok:true;parent?:string|null;kind?:'regular'|LibraryKind}>;
   deleteFolder(id:string,options?:Options & {recursive?:boolean}):Promise<{ok:true}>;

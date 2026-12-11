@@ -305,14 +305,19 @@ test('user application folders support library operations without exposing them 
   };
   const user = createUserClient({ clientId: 'backup', getAccessToken: () => 'user-fixture', fetch });
   const service = createServiceClient({ clientId: 'backup', databaseKey: 'xid-db-' + 'k'.repeat(43), fetch });
-  await user.appFiles.createFolder({ name: 'Photos', kind: 'photos' });
+  await user.appFiles.getRootAccess();
+  await user.appFiles.setRootAccess(true);
+  await user.appFiles.createFolder({ name: 'Photos', kind: 'photos', browseable: true, editable: true, writable: true });
   await user.appFiles.list({ folder: id, cursor: id });
   await user.appFiles.updateFolder(id, { kind: 'regular' });
   await user.appFiles.deleteFolder(id, { recursive: true });
   assert.equal(service.files.createFolder, undefined);
+  assert.equal(service.files.setRootAccess, undefined);
   const base = '/v1/apps/backup/files';
   assert.deepEqual(calls, [
-    [base + '/folders', 'POST', JSON.stringify({ name: 'Photos', kind: 'photos' })],
+    [base + '/access', 'GET', undefined],
+    [base + '/access', 'PUT', JSON.stringify({rootWritable:true})],
+    [base + '/folders', 'POST', JSON.stringify({ name: 'Photos', kind: 'photos', browseable: true, editable: true, writable: true })],
     [base + '?cursor=' + id + '&folder=' + id, 'GET', undefined],
     [base + '/folders/' + id, 'PATCH', JSON.stringify({ kind: 'regular' })],
     [base + '/folders/' + id + '?recursive=1', 'DELETE', undefined],

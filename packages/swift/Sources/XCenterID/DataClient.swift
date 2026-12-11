@@ -189,13 +189,27 @@ public struct XCenterDataClient {
         return try await request(appFilePath(), queryItems: query)
     }
 
+    public func getAppRootAccess() async throws -> Data {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        return try await request(appFilePath(["access"]))
+    }
+
+    public func setAppRootAccess(rootWritable: Bool) async throws -> Data {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        return try await request(appFilePath(["access"]), method: "PUT",
+                                 body: JSONEncoder().encode(["rootWritable": rootWritable]))
+    }
+
     public func createAppFolder(name: String, parent: String? = nil, kind: String? = nil,
-                                browseable: Bool? = nil) async throws -> Data {
+                                browseable: Bool? = nil, editable: Bool? = nil,
+                                writable: Bool? = nil) async throws -> Data {
         guard !service else { throw URLError(.userAuthenticationRequired) }
         var body: [String: Any] = ["name": name]
         if let parent { body["folder"] = parent }
         if let kind { body["kind"] = kind }
         if let browseable { body["browseable"] = browseable }
+        if let editable { body["editable"] = editable }
+        if let writable { body["writable"] = writable }
         return try await request(appFilePath(["folders"]), method: "POST",
                                  body: JSONSerialization.data(withJSONObject: body))
     }

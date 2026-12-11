@@ -84,9 +84,18 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
         return send(appFiles + if (params.isEmpty()) "" else "?$params")
     }
 
+    fun getAppRootAccess() = send("$appFiles/access")
+    fun setAppRootAccess(rootWritable: Boolean) =
+        send("$appFiles/access", "PUT", JSONObject().put("rootWritable", rootWritable))
+
     fun createAppFolder(name: String, parent: String? = null, kind: String? = null, browseable: Boolean? = null) =
+        createAppFolder(name, parent, kind, browseable, null, null)
+
+    fun createAppFolder(name: String, parent: String? = null, kind: String? = null, browseable: Boolean? = null,
+                        editable: Boolean?, writable: Boolean?) =
         send("$appFiles/folders", "POST", JSONObject().put("name", name)
-            .putOpt("folder", parent).putOpt("kind", kind).putOpt("browseable", browseable))
+            .putOpt("folder", parent).putOpt("kind", kind).putOpt("browseable", browseable)
+            .putOpt("editable", editable).putOpt("writable", writable))
 
     fun updateAppFolder(id: String, patch: JSONObject) =
         send("$appFiles/folders/${segment(id,36)}", "PATCH", patch)

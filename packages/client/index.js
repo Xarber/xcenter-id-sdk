@@ -165,6 +165,8 @@ export function createAppFiles(request,clientId,service=false) {
     ...store,
     setVisibility,
     setBrowseable:(id,browseable,options)=>setVisibility(id,{browseable},options),
+    getRootAccess:({signal}={})=>request(files+'/access',{signal}),
+    setRootAccess:(rootWritable,{signal}={})=>request(files+'/access',{method:'PUT',body:{rootWritable},signal}),
     createFolder:(body,{signal}={})=>request(folders,{method:'POST',body,signal}),
     updateFolder:(id,body,{signal}={})=>request(filePath(folders,id),{method:'PATCH',body,signal}),
     deleteFolder:(id,{recursive,signal}={})=>request(filePath(folders,id)+query('recursive',recursive?1:null),{method:'DELETE',signal}),
