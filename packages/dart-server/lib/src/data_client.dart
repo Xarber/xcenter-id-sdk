@@ -86,8 +86,17 @@ class XCenterDataClient {
   Future<Uint8List> createAppBackup() => _send('/v1/apps/${_segment(_own,100)}/backups', method: 'POST', body: {});
   Future<Uint8List> deleteAppBackup(String id) => _send('/v1/apps/${_segment(_own,100)}/backups/${_segment(id,36)}', method: 'DELETE');
   Future<Uint8List> requestAppBackupRestore(String id) => _send('/v1/apps/${_segment(_own,100)}/backups/${_segment(id,36)}/restore', method: 'POST', body: {});
-  Future<Uint8List> listAppFiles({String? cursor}) =>
-      _send(_appFiles,query:cursor==null?null:{'cursor':cursor});
+  Future<Uint8List> listAppFiles({String? cursor, String? folder}) =>
+      _send(_appFiles, query: {if (cursor != null) 'cursor': cursor, if (folder != null) 'folder': folder});
+  Future<Uint8List> createAppFolder(String name, {String? parent, String? kind, bool? browseable}) =>
+      _send('$_appFiles/folders', method: 'POST', body: {
+        'name': name, if (parent != null) 'folder': parent,
+        if (kind != null) 'kind': kind, if (browseable != null) 'browseable': browseable,
+      });
+  Future<Uint8List> updateAppFolder(String id, Map<String, Object?> patch) =>
+      _send('$_appFiles/folders/${_segment(id,36)}', method: 'PATCH', body: patch);
+  Future<Uint8List> deleteAppFolder(String id, {bool recursive = false}) =>
+      _send('$_appFiles/folders/${_segment(id,36)}', method: 'DELETE', query: recursive ? {'recursive': '1'} : null);
   Future<Uint8List> getAppFile(String id) => _send('$_appFiles/${_segment(id,36)}', query: {'metadata':'1'});
   Future<Uint8List> downloadAppFile(String id) => _send('$_appFiles/${_segment(id,36)}');
   Future<Uint8List> deleteAppFile(String id) => _send('$_appFiles/${_segment(id,36)}',method:'DELETE');
@@ -95,8 +104,8 @@ class XCenterDataClient {
       setAppFileVisibility(id,browseable:browseable);
   Future<Uint8List> setAppFileVisibility(String id,{required bool browseable,bool? editable}) =>
       _send('$_appFiles/${_segment(id,36)}',method:'PUT',body:{'browseable':browseable,if(editable!=null)'editable':editable});
-  Future<Uint8List> startAppUpload(String name,int size,{bool browseable=false,bool editable=false}) =>
-      _send('$_appFiles/uploads',method:'POST',body:{'name':name,'size':size,'browseable':browseable,'editable':editable});
+  Future<Uint8List> startAppUpload(String name,int size,{bool browseable=false,bool editable=false,String? folder}) =>
+      _send('$_appFiles/uploads',method:'POST',body:{'name':name,'size':size,'browseable':browseable,'editable':editable,if(folder!=null)'folder':folder});
   Future<Uint8List> appUploadStatus(String id) => _send('$_appFiles/uploads/${_segment(id,36)}');
   Future<Uint8List> appendAppUpload(String id,int position,Uint8List content) =>
       _send('$_appFiles/uploads/${_segment(id,36)}',method:'PUT',body:{'position':position,'content':base64Encode(content)});

@@ -78,7 +78,21 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
     fun deleteAppBackup(id:String) = send("/v1/apps/${segment(requireNotNull(clientId),100)}/backups/${segment(id,36)}","DELETE")
     fun requestAppBackupRestore(id:String) = send("/v1/apps/${segment(requireNotNull(clientId),100)}/backups/${segment(id,36)}/restore","POST",JSONObject())
 
-    fun listAppFiles(cursor: String? = null) = send(appFiles+query("cursor",cursor))
+    fun listAppFiles(cursor: String? = null, folder: String? = null): ByteArray {
+        val params = listOf(query("cursor", cursor), query("folder", folder))
+            .filter { it.isNotEmpty() }.joinToString("&") { it.drop(1) }
+        return send(appFiles + if (params.isEmpty()) "" else "?$params")
+    }
+
+    fun createAppFolder(name: String, parent: String? = null, kind: String? = null, browseable: Boolean? = null) =
+        send("$appFiles/folders", "POST", JSONObject().put("name", name)
+            .putOpt("folder", parent).putOpt("kind", kind).putOpt("browseable", browseable))
+
+    fun updateAppFolder(id: String, patch: JSONObject) =
+        send("$appFiles/folders/${segment(id,36)}", "PATCH", patch)
+
+    fun deleteAppFolder(id: String, recursive: Boolean = false) =
+        send("$appFiles/folders/${segment(id,36)}" + query("recursive", if (recursive) "1" else null), "DELETE")
     fun getAppFile(id: String) = send("$appFiles/${segment(id,36)}?metadata=1")
     fun downloadAppFile(id: String) = send("$appFiles/${segment(id,36)}")
     fun deleteAppFile(id: String) = send("$appFiles/${segment(id,36)}","DELETE")
@@ -86,8 +100,8 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
         setAppFileVisibility(id,browseable)
     fun setAppFileVisibility(id: String, browseable: Boolean, editable: Boolean? = null) =
         send("$appFiles/${segment(id,36)}","PUT",JSONObject().put("browseable",browseable).putOpt("editable",editable))
-    fun startAppUpload(name: String, size: Long, browseable: Boolean = false, editable: Boolean = false) =
-        send("$appFiles/uploads","POST",JSONObject().put("name",name).put("size",size).put("browseable",browseable).put("editable",editable))
+    fun startAppUpload(name: String, size: Long, browseable: Boolean = false, editable: Boolean = false, folder: String? = null) =
+        send("$appFiles/uploads","POST",JSONObject().put("name",name).put("size",size).put("browseable",browseable).put("editable",editable).putOpt("folder",folder))
     fun appUploadStatus(id: String) = send("$appFiles/uploads/${segment(id,36)}")
     fun appendAppUpload(id: String, position: Long, content: ByteArray) =
         send("$appFiles/uploads/${segment(id,36)}","PUT",JSONObject().put("position",position).put("content",Base64.encode(content)))

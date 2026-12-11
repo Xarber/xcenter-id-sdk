@@ -30,6 +30,31 @@ The low-level `transfers` object has these operations.
 
 Request options support `signal`. Use `chunkSize` until the last chunk, which can be shorter. Complete an empty file immediately after starting. Stream a large download from the binary response body. Revisit the [hosted API reference](https://id.xcenter.it/docs/sdk/app-container-files) for language-specific calls.
 
+## Folders and libraries in a linked account
+
+User app containers support regular folders and libraries. Pass a folder ID when listing contents or reserving an upload. Database keys for service storage do not grant access to user folders or libraries.
+
+```js
+const { id } = await user.appFiles.createFolder({
+  name: "Backups", kind: "zip", browseable: true,
+});
+const page = await user.appFiles.list({ folder: id });
+await user.appFiles.uploadChunks(
+  { name: "Backup.zip", size: backupSize, folder: id, browseable: true },
+  readBase64Chunk,
+);
+await user.appFiles.updateFolder(id, { kind: "regular" });
+```
+
+| Operation | JavaScript and TypeScript | Swift, Kotlin, and Dart |
+| --- | --- | --- |
+| List contents | `appFiles.list({folder, cursor})` | `listAppFiles` with folder and cursor |
+| Create | `appFiles.createFolder({name, folder?, kind?, browseable?})` | `createAppFolder` with name, optional parent, kind and Browseable |
+| Rename, move, change visibility or convert | `appFiles.updateFolder(id, patch)` | `updateAppFolder` with ID and JSON patch |
+| Delete | `appFiles.deleteFolder(id, {recursive})` | `deleteAppFolder` with ID and optional recursive flag |
+
+The folder patch accepts `name`, `folder` (parent ID or `null` for the container root), `browseable` and `kind`. A regular folder uses `regular`. An untyped library uses `library`. Supported concrete kinds are `photos`, `music`, `recordings`, `notes`, `pdfs`, `code` and `zip`. Libraries cannot contain subfolders. An empty generic library adopts the first eligible upload's kind. Conversion fails for mixed contents, subfolders or unfinished uploads. Your linked app needs the corresponding `manage_*_libraries` scopes, such as `manage_photo_libraries` or `manage_zip_libraries`, in addition to its app container authorization. Treat permission failures as actionable authorization errors.
+
 ## Swift, Kotlin, and Dart
 
 Use `XCenterDataClient` for user files and `XCenterServiceRecords` from the server SDK for service files. Never supply a database key to a mobile or browser client. Signatures differ by language. Kotlin clients perform blocking calls on a worker thread or IO dispatcher. The native adapters expose the individual transfer operations for streaming from a file without loading the whole backup into memory.

@@ -295,3 +295,26 @@ test('stock PeerJS lease operations send the account token only to the session A
   ]);
   assert.ok(calls.every(call=>call.headers.Authorization==='Bearer user-token'));
 });
+
+test('user application folders support library operations without exposing them to the service client', async () => {
+  const calls = [];
+  const id = 'abcdef11-1234-1234-9123-1234567890ab';
+  const fetch = async (url, request) => {
+    calls.push([new URL(url).pathname + new URL(url).search, request.method, request.body]);
+    return Response.json({ id, folders: [], files: [], breadcrumbs: [], nextCursor: null });
+  };
+  const user = createUserClient({ clientId: 'backup', getAccessToken: () => 'user-fixture', fetch });
+  const service = createServiceClient({ clientId: 'backup', databaseKey: 'xid-db-' + 'k'.repeat(43), fetch });
+  await user.appFiles.createFolder({ name: 'Photos', kind: 'photos' });
+  await user.appFiles.list({ folder: id, cursor: id });
+  await user.appFiles.updateFolder(id, { kind: 'regular' });
+  await user.appFiles.deleteFolder(id, { recursive: true });
+  assert.equal(service.files.createFolder, undefined);
+  const base = '/v1/apps/backup/files';
+  assert.deepEqual(calls, [
+    [base + '/folders', 'POST', JSON.stringify({ name: 'Photos', kind: 'photos' })],
+    [base + '?cursor=' + id + '&folder=' + id, 'GET', undefined],
+    [base + '/folders/' + id, 'PATCH', JSON.stringify({ kind: 'regular' })],
+    [base + '/folders/' + id + '?recursive=1', 'DELETE', undefined],
+  ]);
+});

@@ -47,7 +47,10 @@ export interface FileTransfers<File> {
   complete(id:string,options?:Options):Promise<{id:string}>;
   cancel(id:string,options?:Options):Promise<{ok:true}>;
 }
-export type AppUpload = {name:string;size:number;browseable?:boolean;editable?:boolean};
+export type LibraryKind = 'library'|'photos'|'music'|'recordings'|'notes'|'pdfs'|'code'|'zip';
+export type AppFolder = {id:string;name:string;kind?:LibraryKind;browseable:boolean;created:number;size:number};
+export type AppFolderInput = {name:string;folder?:string|null;kind?:'regular'|LibraryKind;browseable?:boolean};
+export type AppUpload = ChunkedFile & {browseable?:boolean;editable?:boolean};
 export type ServiceUpload = {name:string;size:number};
 export type AppFileEntry = FileEntry & {browseable:boolean;editable:boolean};
 export interface ContainerFiles<File> {
@@ -59,6 +62,10 @@ export interface ContainerFiles<File> {
   delete(id:string,options?:Options):Promise<{ok:true}>;
 }
 export interface UserAppFiles extends ContainerFiles<AppUpload> {
+  list(options?:PageOptions & {folder?:string|null}):Promise<{files:AppFileEntry[];folders:AppFolder[];breadcrumbs:Omit<AppFolder,'size'>[];nextCursor:string|null}>;
+  createFolder(folder:AppFolderInput,options?:Options):Promise<{id:string}>;
+  updateFolder(id:string,patch:Partial<AppFolderInput>,options?:Options):Promise<{ok:true;parent?:string|null;kind?:'regular'|LibraryKind}>;
+  deleteFolder(id:string,options?:Options & {recursive?:boolean}):Promise<{ok:true}>;
   setVisibility(id:string,visibility:{browseable:boolean;editable?:boolean},options?:Options):Promise<{ok:true}>;
   setBrowseable(id:string,browseable:boolean,options?:Options):Promise<{ok:true}>;
 }
@@ -114,9 +121,9 @@ export interface UserClient {
     upload(file:{name:string;content:string;folder?:string|null},options?:Options):Promise<{id:string}>;
     update(id:string,change:{name?:string;folder?:string|null},options?:Options):Promise<{ok:true}>;
     delete(id:string,options?:Options):Promise<{ok:true}>;
-    createFolder(folder:{name:string;folder?:string|null},options?:Options):Promise<{id:string}>;
+    createFolder(folder:{name:string;folder?:string|null;kind?:'regular'|LibraryKind},options?:Options):Promise<{id:string}>;
     updateFolder(id:string,change:{name?:string;folder?:string|null},options?:Options):Promise<{ok:true}>;
-    deleteFolder(id:string,options?:Options):Promise<{ok:true}>;
+    deleteFolder(id:string,options?:Options & {recursive?:boolean}):Promise<{ok:true}>;
     listShared(options?:Options):Promise<{incoming:(FileEntry & {from:string})[]}>;
     getShared(id:string,options?:Options):Promise<FileEntry & {from:string}>;
     downloadShared(id:string,options?:Options):Promise<Response>;

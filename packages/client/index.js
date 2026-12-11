@@ -148,13 +148,27 @@ export function createAppFiles(request,clientId,service=false) {
   const store={
     transfers,
     uploadChunks:(file,readChunk,options)=>uploadChunks(transfers,file,readChunk,options),
-    list:({cursor,signal}={})=>request(files+query('cursor',cursor),{signal}),
+    list:({cursor,folder,signal}={})=>{
+      const params=new URLSearchParams();
+      if(cursor!=null)params.set('cursor',cursor);
+      if(!service&&folder!=null)params.set('folder',folder);
+      return request(files+(params.size?'?'+params:''),{signal});
+    },
     get:(id,{signal}={})=>request(filePath(files,id)+'?metadata=1',{signal}),
     download:(id,{signal}={})=>request(filePath(files,id),{signal,binary:true}),
     delete:(id,{signal}={})=>request(filePath(files,id),{method:'DELETE',signal}),
   };
   const setVisibility=(id,visibility,{signal}={})=>request(filePath(files,id),{method:'PUT',body:visibility,signal});
-  return service?store:{...store,setVisibility,setBrowseable:(id,browseable,options)=>setVisibility(id,{browseable},options)};
+  if(service)return store;
+  const folders=files+'/folders';
+  return {
+    ...store,
+    setVisibility,
+    setBrowseable:(id,browseable,options)=>setVisibility(id,{browseable},options),
+    createFolder:(body,{signal}={})=>request(folders,{method:'POST',body,signal}),
+    updateFolder:(id,body,{signal}={})=>request(filePath(folders,id),{method:'PATCH',body,signal}),
+    deleteFolder:(id,{recursive,signal}={})=>request(filePath(folders,id)+query('recursive',recursive?1:null),{method:'DELETE',signal}),
+  };
 }
 
 export function createUserClient({clientId, getAccessToken, fetch} = {}) {
@@ -225,7 +239,7 @@ export function createUserClient({clientId, getAccessToken, fetch} = {}) {
       delete: (id, {signal} = {}) => request(filePath(files, id), {method:'DELETE', signal}),
       createFolder: (body, {signal} = {}) => request(folders, {method:'POST', body, signal}),
       updateFolder: (id, body, {signal} = {}) => request(filePath(folders, id), {method:'PATCH', body, signal}),
-      deleteFolder: (id, {signal} = {}) => request(filePath(folders, id), {method:'DELETE', signal}),
+      deleteFolder: (id, {recursive,signal} = {}) => request(filePath(folders,id)+query('recursive',recursive?1:null), {method:'DELETE',signal}),
       listShared: ({signal} = {}) => request(shared, {signal}),
       getShared: (id, {signal} = {}) => request(filePath(shared, id)+'?metadata=1', {signal}),
       downloadShared: (id, {signal} = {}) => request(filePath(shared, id), {signal, binary:true}),

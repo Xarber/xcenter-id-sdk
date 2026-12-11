@@ -180,9 +180,37 @@ public struct XCenterDataClient {
         try await request(Array(try appFilePath().dropLast())+["backups",id,"restore"],method:"POST",body:Data("{}".utf8))
     }
 
-    public func listAppFiles(cursor:String? = nil) async throws -> Data {
-        try await request(appFilePath(),query:cursor.map { URLQueryItem(name:"cursor",value:$0) })
+    public func listAppFiles(cursor: String? = nil, folder: String? = nil) async throws -> Data {
+        guard !service || folder == nil else { throw URLError(.userAuthenticationRequired) }
+        let query = [
+            cursor.map { URLQueryItem(name: "cursor", value: $0) },
+            folder.map { URLQueryItem(name: "folder", value: $0) }
+        ].compactMap { $0 }
+        return try await request(appFilePath(), queryItems: query)
     }
+
+    public func createAppFolder(name: String, parent: String? = nil, kind: String? = nil,
+                                browseable: Bool? = nil) async throws -> Data {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        var body: [String: Any] = ["name": name]
+        if let parent { body["folder"] = parent }
+        if let kind { body["kind"] = kind }
+        if let browseable { body["browseable"] = browseable }
+        return try await request(appFilePath(["folders"]), method: "POST",
+                                 body: JSONSerialization.data(withJSONObject: body))
+    }
+
+    public func updateAppFolder(_ id: String, patch: Data) async throws -> Data {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        return try await request(appFilePath(["folders", id]), method: "PATCH", body: patch)
+    }
+
+    public func deleteAppFolder(_ id: String, recursive: Bool = false) async throws -> Data {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        let query = recursive ? URLQueryItem(name: "recursive", value: "1") : nil
+        return try await request(appFilePath(["folders", id]), method: "DELETE", query: query)
+    }
+
     public func getAppFile(_ id: String) async throws -> Data {
         try await request(appFilePath([id]),query:URLQueryItem(name:"metadata",value:"1"))
     }
@@ -201,8 +229,10 @@ public struct XCenterDataClient {
         if let editable { body["editable"] = editable }
         return try await request(appFilePath([id]),method:"PUT",body:JSONEncoder().encode(body))
     }
-    public func startAppUpload(name:String,size:Int64,browseable:Bool = false,editable:Bool = false) async throws -> Data {
-        let body:[String:Any] = ["name":name,"size":size,"browseable":browseable,"editable":editable]
+    public func startAppUpload(name:String,size:Int64,browseable:Bool = false,editable:Bool = false,folder:String? = nil) async throws -> Data {
+        guard !service || folder == nil else { throw URLError(.userAuthenticationRequired) }
+        var body:[String:Any] = ["name":name,"size":size,"browseable":browseable,"editable":editable]
+        if let folder { body["folder"] = folder }
         return try await request(appFilePath(["uploads"]),method:"POST",body:JSONSerialization.data(withJSONObject:body))
     }
     public func appUploadStatus(_ id:String) async throws -> Data {
