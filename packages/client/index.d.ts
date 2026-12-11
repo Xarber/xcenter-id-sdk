@@ -78,7 +78,18 @@ export interface PeerMessage {type:PeerMessageType;data:{[key:string]:Json}}
 export interface AccountSummary {storage:{used:number;capacity:number};connectedApps:number}
 export type PublicProfileField = 'username' | 'givenName' | 'surname' | 'picture';
 export interface AccountPermission {scope:string;required:boolean;enabled:boolean;canEnable:boolean;address?:string}
+export interface DavCollection {id:string;label:string;kind:'caldav'|'carddav';read:boolean;write:boolean}
+export interface DavResource {name:string;etag:string|null}
+export interface DavClient {
+  collections(options?:Options):Promise<{collections:DavCollection[]}>;
+  resources(collection:string,options?:Options):Promise<{resources:DavResource[];truncated:boolean}>;
+  get(collection:string,name:string,options?:Options):Promise<DavResource & {content:string}>;
+  create(collection:string,name:string,content:string,options?:Options):Promise<{ok:true;etag:string|null}>;
+  replace(collection:string,name:string,content:string,etag:string,options?:Options):Promise<{ok:true;etag:string|null}>;
+  remove(collection:string,name:string,etag:string,options?:Options):Promise<{ok:true;etag:string|null}>;
+}
 export interface UserClient {
+  dav:DavClient;
   account:{
     visibility(options?:Options):Promise<{fields:PublicProfileField[]}>;
     updateVisibility(fields:readonly PublicProfileField[],options?:Options):Promise<{fields:PublicProfileField[]}>;

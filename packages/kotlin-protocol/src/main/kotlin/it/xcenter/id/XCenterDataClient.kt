@@ -182,8 +182,28 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
         return "/$prefix/apps/${segment(id,100)}/data/${segment(collection,80)}"
     }
 
+    private fun davPath(collection: String? = null, name: String? = null): String {
+        val base = "/v1/dav/collections"
+        if (collection == null) return base
+        val path = "$base/${segment(collection,36)}/resources"
+        if (name == null) return path
+        require(name.length <= 160 && name.matches(Regex("""^[\p{L}\p{N} _.-]+\.(ics|vcf)$""", RegexOption.IGNORE_CASE)))
+        return "$path/${java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")}"
+    }
+
+    fun listDavCollections() = send(davPath())
+    fun listDavResources(collection: String) = send(davPath(collection))
+    fun getDavResource(collection: String, name: String) = send(davPath(collection, name))
+    fun createDavResource(collection: String, name: String, content: String) =
+        send(davPath(collection, name), "PUT", JSONObject().put("content", content), davCreate = true)
+    fun replaceDavResource(collection: String, name: String, content: String, etag: String) =
+        send(davPath(collection, name), "PUT", JSONObject().put("content", content), davMatch = etag)
+    fun deleteDavResource(collection: String, name: String, etag: String) =
+        send(davPath(collection, name), "DELETE", davMatch = etag)
+
     private fun send(path: String, method: String = "GET", payload: JSONObject? = null,
-                     revision: Long? = null, authenticated: Boolean = true, peerProof: String? = null): ByteArray {
+                     revision: Long? = null, authenticated: Boolean = true, peerProof: String? = null,
+                     davMatch: String? = null, davCreate: Boolean = false): ByteArray {
         val headers=mutableMapOf<String,String>()
         if (authenticated) {
             val credential = requireNotNull(accessToken) { "Sign in first." }.invoke()
@@ -197,6 +217,14 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
         if(peerProof!=null){
             require(peerProof.matches(Regex("[A-Za-z0-9_-]{43}"))) { "Supply a valid peer proof." }
             headers["X-XCenter-Peer-Proof"]=peerProof
+        }
+        if(davMatch!=null){
+            require(path.startsWith("/v1/dav/collections/")&&!davCreate&&davMatch.matches(Regex("\"[!#-~]{0,180}\"")))
+            headers["If-Match"]=davMatch
+        }
+        if(davCreate){
+            require(path.startsWith("/v1/dav/collections/"))
+            headers["If-None-Match"]="*"
         }
         if(payload!=null)headers["Content-Type"]="application/json"
         return transport(DataRequest(ISSUER+path,method,headers,payload?.toString()?.encodeToByteArray()))

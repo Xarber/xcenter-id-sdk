@@ -366,9 +366,50 @@ public struct XCenterDataClient {
         return value
     }
 
+
+    private func davPath(_ collection: String? = nil, _ name: String? = nil) throws -> [String] {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        let base = ["v1", "dav", "collections"]
+        guard let collection else { return base }
+        guard UUID(uuidString: collection) != nil else { throw URLError(.badURL) }
+        return base + [collection, "resources"] + (name.map { [$0] } ?? [])
+    }
+
+    public func listDavCollections() async throws -> Data {
+        try await request(davPath())
+    }
+
+    public func listDavResources(collection: String) async throws -> Data {
+        try await request(davPath(collection))
+    }
+
+    public func getDavResource(collection: String, name: String) async throws -> Data {
+        try await request(davPath(collection, name))
+    }
+
+    public func createDavResource(collection: String, name: String, content: String) async throws -> Data {
+        try await request(davPath(collection, name), method: "PUT", body: JSONEncoder().encode(["content": content]), davCreate: true)
+    }
+
+    public func replaceDavResource(collection: String, name: String, content: String, etag: String) async throws -> Data {
+        try await request(davPath(collection, name), method: "PUT", body: JSONEncoder().encode(["content": content]), davMatch: etag)
+    }
+
+    public func deleteDavResource(collection: String, name: String, etag: String) async throws -> Data {
+        try await request(davPath(collection, name), method: "DELETE", davMatch: etag)
+    }
+
     private func request(_ parts: [String], method: String = "GET", body: Data? = nil, revision: Int? = nil,
-                         authenticated: Bool = true, query: URLQueryItem? = nil, queryItems: [URLQueryItem] = [], peerProof: String? = nil) async throws -> Data {
-        guard parts.allSatisfy({ $0 != "." && $0 != ".." && $0.range(of:"^[A-Za-z0-9._-]{1,120}$",options:.regularExpression) != nil }),
+                         authenticated: Bool = true, query: URLQueryItem? = nil, queryItems: [URLQueryItem] = [], peerProof: String? = nil, davMatch: String? = nil, davCreate: Bool = false) async throws -> Data {
+        let dav = parts.starts(with: ["v1", "dav", "collections"])
+        let pathSegments = dav && parts.count == 6 ? Array(parts.dropLast()) : parts
+        if dav && parts.count == 6 {
+            guard parts[5].count <= 160,
+                  parts[5].range(of: #"^[\p{L}\p{N} _.-]+\.(ics|vcf)$"#, options: [.regularExpression, .caseInsensitive]) != nil else {
+                throw URLError(.badURL)
+            }
+        }
+        guard pathSegments.allSatisfy({ $0 != "." && $0 != ".." && $0.range(of:"^[A-Za-z0-9._-]{1,120}$",options:.regularExpression) != nil }),
               revision.map({$0 >= 0}) ?? true else { throw URLError(.badURL) }
         var url = URLComponents(url:Self.issuer,resolvingAgainstBaseURL:false)!
         url.path = "/" + parts.joined(separator:"/")
@@ -390,6 +431,16 @@ public struct XCenterDataClient {
             request.setValue(peerProof,forHTTPHeaderField:"X-XCenter-Peer-Proof")
         }
         if let revision { request.setValue("\"\(revision)\"",forHTTPHeaderField:"If-Match") }
+        if let davMatch {
+            guard dav, !davCreate, davMatch.range(of: #"^"[!#-~]{0,180}"$"#, options: .regularExpression) != nil else {
+                throw URLError(.badURL)
+            }
+            request.setValue(davMatch, forHTTPHeaderField: "If-Match")
+        }
+        if davCreate {
+            guard dav else { throw URLError(.badURL) }
+            request.setValue("*", forHTTPHeaderField: "If-None-Match")
+        }
         if let body {
             request.httpBody = body
             request.setValue("application/json",forHTTPHeaderField:"Content-Type")

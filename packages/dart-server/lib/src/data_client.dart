@@ -178,8 +178,28 @@ class XCenterDataClient {
   static String _records(String prefix, String client, String collection) =>
       '/$prefix/apps/${_segment(client, 100)}/data/${_segment(collection, 80)}';
 
+  String _davPath([String? collection, String? name]) {
+    const base = '/v1/dav/collections';
+    if (collection == null) return base;
+    final path = '$base/${_segment(collection,36)}/resources';
+    if (name == null) return path;
+    if (name.length > 160 || !RegExp(r'^[\p{L}\p{N} _.-]+\.(ics|vcf)$',unicode:true,caseSensitive:false).hasMatch(name)) {
+      throw ArgumentError('Invalid DAV resource name.');
+    }
+    return '$path/$name';
+  }
+  Future<Uint8List> listDavCollections() => _send(_davPath());
+  Future<Uint8List> listDavResources(String collection) => _send(_davPath(collection));
+  Future<Uint8List> getDavResource(String collection,String name) => _send(_davPath(collection,name));
+  Future<Uint8List> createDavResource(String collection,String name,String content) =>
+      _send(_davPath(collection,name),method:'PUT',body:{'content':content},davCreate:true);
+  Future<Uint8List> replaceDavResource(String collection,String name,String content,String etag) =>
+      _send(_davPath(collection,name),method:'PUT',body:{'content':content},davMatch:etag);
+  Future<Uint8List> deleteDavResource(String collection,String name,String etag) =>
+      _send(_davPath(collection,name),method:'DELETE',davMatch:etag);
+
   Future<Uint8List> _send(String path, {String method = 'GET', Map<String,String>? query,
-      Object? body, int? revision, bool authenticated = true, String? peerProof}) async {
+      Object? body, int? revision, bool authenticated = true, String? peerProof, String? davMatch, bool davCreate = false}) async {
     if (revision != null && revision < 0) throw ArgumentError('Invalid record revision.');
     String? token;
     if (authenticated) {
@@ -193,6 +213,16 @@ class XCenterDataClient {
     if (peerProof != null) {
       if (!RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(peerProof)) throw ArgumentError('Supply a valid peer proof.');
       request.headers['X-XCenter-Peer-Proof'] = peerProof;
+    }
+    if (davMatch != null) {
+      if (!path.startsWith('/v1/dav/collections/') || davCreate || !RegExp(r'^"[!#-~]{0,180}"$').hasMatch(davMatch)) {
+        throw ArgumentError('Provide the current DAV ETag.');
+      }
+      request.headers['If-Match'] = davMatch;
+    }
+    if (davCreate) {
+      if (!path.startsWith('/v1/dav/collections/')) throw ArgumentError('Invalid DAV resource.');
+      request.headers['If-None-Match'] = '*';
     }
     if (revision != null) request.headers['If-Match'] = '"$revision"';
     if (body != null) {

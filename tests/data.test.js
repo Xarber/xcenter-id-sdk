@@ -323,3 +323,23 @@ test('user application folders support library operations without exposing them 
     [base + '/folders/' + id + '?recursive=1', 'DELETE', undefined],
   ]);
 });
+
+test('DAV SDK uses collection routes and preserves conditional writes',async()=>{
+  const captured=[];
+  const id='00000000-0000-4000-8000-000000000001';
+  const client=createUserClient({clientId:'fixture',getAccessToken:()=> 'fixture-token',fetch:async(url,request)=>{
+    captured.push([new URL(url).pathname,request.method,request.headers,request.body]);
+    return Response.json({ok:true});
+  }});
+  await client.dav.collections();
+  await client.dav.create(id,'Ada Example.vcf','content');
+  await client.dav.replace(id,'Ada Example.vcf','updated','"revision"');
+  await client.dav.remove(id,'Ada Example.vcf','"revision"');
+  assert.equal(captured[0][0],'/v1/dav/collections');
+  assert.equal(captured[1][0],'/v1/dav/collections/'+id+'/resources/Ada%20Example.vcf');
+  assert.equal(captured[1][2]['If-None-Match'],'*');
+  assert.equal(captured[2][2]['If-Match'],'"revision"');
+  assert.equal(captured[3][1],'DELETE');
+  assert.ok(captured.every(([, ,headers])=>headers.Authorization==='Bearer fixture-token'));
+  assert.throws(()=>client.dav.get(id,'../invalid.vcf'),/resource name/);
+});
