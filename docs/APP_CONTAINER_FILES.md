@@ -101,3 +101,16 @@ Each returned snapshot has an `id` UUID and a lowercase `sha256` manifest finger
 An app can add `writable: true` to an upload or visibility update when both `browseable` and `editable` are true. This explicitly permits the account holder to replace that one file. Existing app files default to Writable off. The grant does not authorize creation of other items or app-wide writes. Revoking a grant blocks commit of an unfinished replacement. Older provider revisions do not implement Writable, so check the provider deployment before relying on it.
 
 Provider versions with expanded library support also accept `apps`, `vector`, `models`, `spreadsheets` and `presentations`. Request the matching `manage_app_libraries`, `manage_vector_libraries`, `manage_model_libraries`, `manage_spreadsheet_libraries` or `manage_presentation_libraries` scope. File preview coverage and size limits depend on the provider version, and downloads preserve the original bytes. See the [provider format reference](https://github.com/Xarber/xcenter-id/blob/testing/docs/APP_CONTAINER_FILES.md).
+
+## Library favorites in development
+
+Read `favorite` on each authorized account or app file in a listing and on its individual metadata response. It describes current library membership. Ordinary files return false. A favorite change leaves the file ID and SHA-256 unchanged, so refresh metadata independently of content. Older servers and incoming share descriptors may omit the field. Treat omission as unknown. Do not copy the sender’s preference into a recipient’s account or request write permission to read it.
+
+```js
+const { files } = await user.files.list({ folder: folderId });
+const favorites = files.filter(item => item.favorite === true);
+const current = await user.files.get(fileId);
+const marked = current.favorite === true;
+```
+
+Swift, Kotlin and Dart clients read the same JSON property from list entries and `getFile` or `getAppFile` results. A delegated read does not grant favorite mutation, access to secure folders or access to another app's data.

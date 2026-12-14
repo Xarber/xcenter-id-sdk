@@ -30,3 +30,11 @@ An active verified app enables **Peer connections** in Developer Apps. Discovery
 - `DELETE /v1/peers/{id}` closes the signaling registration.
 
 Use the app's WebRTC implementation for connections. Authenticate and accept application-level invitations before opening sensitive data channels. The service forwards only signaling data. A TURN server may still be needed for restrictive networks. Peer sessions expire after 90 seconds of inactivity and reconnect with new IDs after a server restart.
+
+## Offline and library integration
+
+Use the SDK's authorized file listing and metadata methods. Read `favorite === true` for library stars and refresh it even when the content hash is unchanged. Older servers and incoming shares can omit this field. Do not infer access from cached metadata. Standalone previews have no favorite action.
+
+Scope offline reads and queued uploads to the issuer and signed-in subject. Show cached content with refresh feedback, revalidate access and destination before uploading, and stop on expiry, revocation or account change. Never persist secure-folder content, thumbnails or listings. The `offline_access` grant renews sessions and does not grant file access.
+
+Calendar and Contacts in the sidebar are first-party views. Request only the needed `calendars_read`, `calendars_write`, `contacts_read` or `contacts_write` scopes and verify collection grants with the user DAV client. Never collect the shared Internet Account password.

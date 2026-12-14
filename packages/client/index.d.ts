@@ -26,7 +26,7 @@ export type UserInfo = {sub:string;name?:string;given_name?:string;family_name?:
 export type BackupSelection = {records:string[]|null;files:'none'|'all'|'browseable'|'editable'};
 export type AppBackup = {id:string;sha256:string;version:number;created:number;bytes:number;records:number;files:number;appCreated:boolean;requested:number|null;selection:BackupSelection};
 export type BackupPolicy = {version:number;restore:boolean;selection:BackupSelection};
-export type FileEntry = {id:string;name:string;size:number;created:number;sha256:string};
+export type FileEntry = {id:string;favorite?:boolean;name:string;size:number;created:number;sha256:string};
 export type Folder = {id:string;name:string};
 export interface PublicClient {
   discover(options?:Options):Promise<Record<string,unknown>>;
