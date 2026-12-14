@@ -77,6 +77,8 @@ Record list and get results include a lowercase SHA-256 `sha256` for the stored 
 
 ## Offline and library integration
 
+Use authorized SDK downloads for app previews. Dashboard thumbnails are first-party only. A user importing an archive through account Files or Finder gets a library named after the uploaded file without its final `.library` suffix. Ignore legacy embedded library names. Uploading bytes into an app container does not invoke that owner import flow.
+
 Use the SDK's authorized file listing and metadata methods. Read `favorite === true` for library stars and refresh it even when the content hash is unchanged. Older servers and incoming shares can omit this field. Do not infer access from cached metadata. Standalone previews have no favorite action.
 
 Scope offline reads and queued uploads to the issuer and signed-in subject. Show cached content with refresh feedback, revalidate access and destination before uploading, and stop on expiry, revocation or account change. Never persist secure-folder content, thumbnails or listings. The `offline_access` grant renews sessions and does not grant file access.

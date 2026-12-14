@@ -114,3 +114,7 @@ const marked = current.favorite === true;
 ```
 
 Swift, Kotlin and Dart clients read the same JSON property from list entries and `getFile` or `getAppFile` results. A delegated read does not grant favorite mutation, access to secure folders or access to another app's data.
+
+## Dashboard previews and imports
+
+Use authorized SDK downloads for app previews. Dashboard thumbnails are first-party only. A user importing an archive through account Files or Finder gets a library named after the uploaded file without its final `.library` suffix. Ignore legacy embedded library names. Uploading bytes into an app container does not invoke that owner import flow.
