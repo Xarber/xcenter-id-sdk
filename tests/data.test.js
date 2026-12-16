@@ -233,11 +233,15 @@ test('chunk helper resumes at the saved offset and finishes without rereading co
 test('app files use private container routes and distinguish user and service credentials', async () => {
   const calls=[];
   const id='abcdef11-1234-1234-9123-1234567890ab';
+  const sha256='a'.repeat(64);
+  const snapshot={id,sha256,version:1,created:1795776000000,bytes:515,records:0,files:1,appCreated:true,requested:null,selection:{records:null,files:'all'}};
   const fixture=async (url,options)=>{
     calls.push([new URL(url).pathname+new URL(url).search,options]);
     if(options.method==='PUT'&&url.includes('/uploads/'))return Response.json({received:3});
     if(options.method==='POST'&&url.endsWith('/uploads'))return Response.json({id,chunkSize:524288});
     if(options.method==='GET'&&url.endsWith(id))return new Response('abc');
+    if(url.endsWith('/backups'))return Response.json(options.method==='GET'
+      ?{policy:{version:1,restore:true,selection:snapshot.selection},allowApp:true,snapshots:[snapshot]}:snapshot);
     return Response.json({id,ok:true,files:[],nextCursor:null});
   };
   const user=createUserClient({clientId:'backup',getAccessToken:()=> 'user-fixture',fetch:fixture});
@@ -255,8 +259,8 @@ test('app files use private container routes and distinguish user and service cr
   assert.deepEqual(JSON.parse(calls[5][1].body),{browseable:true,editable:true});
   assert.equal((await user.appFiles.get(id)).id,id);
   assert.equal(calls.at(-1)[0],'/v1/apps/backup/files/'+id+'?metadata=1');
-  assert.equal((await user.appBackups.list()).id,id);
-  assert.equal((await user.appBackups.create()).id,id);
+  assert.deepEqual((await user.appBackups.list()).snapshots,[snapshot]);
+  assert.deepEqual(await user.appBackups.create(),snapshot);
   await user.appBackups.delete(id);
   await user.appBackups.requestRestore(id);
   assert.equal(user.appBackups.managementURL().href,'https://id.xcenter.it/apps/backup/backups');
@@ -290,4 +294,69 @@ test('stock PeerJS lease operations send the account token only to the session A
     ['/v1/peers/peerjs/session','DELETE',{key:'fixture-key'}],
   ]);
   assert.ok(calls.every(call=>call.headers.Authorization==='Bearer user-token'));
+});
+
+test('user application folders support library operations without exposing them to the service client', async () => {
+  const calls = [];
+  const id = 'abcdef11-1234-1234-9123-1234567890ab';
+  const fetch = async (url, request) => {
+    calls.push([new URL(url).pathname + new URL(url).search, request.method, request.body]);
+    return Response.json({ id, folders: [], files: [], breadcrumbs: [], nextCursor: null });
+  };
+  const user = createUserClient({ clientId: 'backup', getAccessToken: () => 'user-fixture', fetch });
+  const service = createServiceClient({ clientId: 'backup', databaseKey: 'xid-db-' + 'k'.repeat(43), fetch });
+  await user.appFiles.getRootAccess();
+  await user.appFiles.setRootAccess(true);
+  await user.appFiles.createFolder({ name: 'Photos', kind: 'photos', browseable: true, editable: true, writable: true });
+  await user.appFiles.list({ folder: id, cursor: id });
+  await user.appFiles.updateFolder(id, { kind: 'regular' });
+  await user.appFiles.deleteFolder(id, { recursive: true });
+  assert.equal(service.files.createFolder, undefined);
+  assert.equal(service.files.setRootAccess, undefined);
+  const base = '/v1/apps/backup/files';
+  assert.deepEqual(calls, [
+    [base + '/access', 'GET', undefined],
+    [base + '/access', 'PUT', JSON.stringify({rootWritable:true})],
+    [base + '/folders', 'POST', JSON.stringify({ name: 'Photos', kind: 'photos', browseable: true, editable: true, writable: true })],
+    [base + '?cursor=' + id + '&folder=' + id, 'GET', undefined],
+    [base + '/folders/' + id, 'PATCH', JSON.stringify({ kind: 'regular' })],
+    [base + '/folders/' + id + '?recursive=1', 'DELETE', undefined],
+  ]);
+});
+
+test('DAV SDK uses collection routes and preserves conditional writes',async()=>{
+  const captured=[];
+  const id='00000000-0000-4000-8000-000000000001';
+  const client=createUserClient({clientId:'fixture',getAccessToken:()=> 'fixture-token',fetch:async(url,request)=>{
+    captured.push([new URL(url).pathname,request.method,request.headers,request.body]);
+    return Response.json({ok:true});
+  }});
+  await client.dav.collections();
+  await client.dav.create(id,'Ada Example.vcf','content');
+  await client.dav.replace(id,'Ada Example.vcf','updated','"revision"');
+  await client.dav.remove(id,'Ada Example.vcf','"revision"');
+  assert.equal(captured[0][0],'/v1/dav/collections');
+  assert.equal(captured[1][0],'/v1/dav/collections/'+id+'/resources/Ada%20Example.vcf');
+  assert.equal(captured[1][2]['If-None-Match'],'*');
+  assert.equal(captured[2][2]['If-Match'],'"revision"');
+  assert.equal(captured[3][1],'DELETE');
+  assert.ok(captured.every(([, ,headers])=>headers.Authorization==='Bearer fixture-token'));
+  assert.throws(()=>client.dav.get(id,'../invalid.vcf'),/resource name/);
+});
+
+test('tracked items use the item ID and revision without an app lookup',async()=>{
+  const calls=[];
+  const user=createUserClient({clientId:'example',getAccessToken:()=> 'fixture-token',fetch:async(url,request)=>{
+    calls.push([new URL(url).pathname+new URL(url).search,request.body&&JSON.parse(request.body)]);
+    return Response.json({items:[]});
+  }});
+  const id='329a7587-b17e-48f4-93bc-1a8ca732251d';
+  await user.trackedItems.list();
+  await user.trackedItems.create({name:'Keys'});
+  await user.trackedItems.update(id,2,{battery:10});
+  await user.trackedItems.history(id,{before:3});
+  assert.equal(calls[0][0],'/v1/tracked-items');
+  assert.deepEqual(calls[1][1],{action:'save',data:{name:'Keys'}});
+  assert.deepEqual(calls[2][1],{action:'save',id,revision:2,data:{battery:10}});
+  assert.equal(calls[3][0],'/v1/tracked-items?id='+id+'&before=3');
 });

@@ -46,9 +46,23 @@ const dataPath = (prefix, client, collection, id) =>
   `${prefix}/apps/${segment(client, 100)}/data/${segment(collection, 80)}` +
   (id === undefined ? '' : '/' + segment(id));
 const filePath = (prefix, id) => prefix + '/' + segment(id, 36);
+const davCollections='/v1/dav/collections';
+const davPath=(collection,name)=>{
+  const path=davCollections+'/'+segment(collection,36)+'/resources';
+  if(name===undefined)return path;
+  if(typeof name!=='string'||name.length>160||!/^[\p{L}\p{N} _.-]+\.(?:ics|vcf)$/iu.test(name)){
+    throw new TypeError('Invalid DAV resource name.');
+  }
+  return path+'/'+encodeURIComponent(name);
+};
+const davCondition=etag=>{
+  if(typeof etag!=='string'||!/^"[!#-~]{0,180}"$/.test(etag))throw new TypeError('Provide the current DAV ETag.');
+  return etag;
+};
+
 
 export function createTransport({fetch: send = globalThis.fetch, getAccessToken} = {}) {
-  return async (path, {method = 'GET', body, revision, binary = false, signal, peerProof} = {}) => {
+  return async (path, {method = 'GET', body, revision, binary = false, signal, peerProof, davMatch, davCreate} = {}) => {
     const url = new URL(path, issuer);
     if (url.origin !== issuer || !path.startsWith('/') || path.startsWith('//')) {
       throw new TypeError('Unexpected X-Center ID endpoint.');
@@ -64,6 +78,13 @@ export function createTransport({fetch: send = globalThis.fetch, getAccessToken}
     if(peerProof!==undefined){
       if(!path.startsWith('/v1/peers/')||!/^[A-Za-z0-9_-]{43}$/.test(peerProof))throw new TypeError('Invalid peer proof.');
       headers['X-XCenter-Peer-Proof']=peerProof;
+    }
+    if(davMatch!==undefined||davCreate){
+      if(!path.startsWith(davCollections+'/')||revision!==undefined||davCreate&&davMatch!==undefined){
+        throw new TypeError('Invalid DAV write condition.');
+      }
+      if(davCreate)headers['If-None-Match']='*';
+      else headers['If-Match']=davCondition(davMatch);
     }
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (revision !== undefined) {
@@ -148,13 +169,29 @@ export function createAppFiles(request,clientId,service=false) {
   const store={
     transfers,
     uploadChunks:(file,readChunk,options)=>uploadChunks(transfers,file,readChunk,options),
-    list:({cursor,signal}={})=>request(files+query('cursor',cursor),{signal}),
+    list:({cursor,folder,signal}={})=>{
+      const params=new URLSearchParams();
+      if(cursor!=null)params.set('cursor',cursor);
+      if(!service&&folder!=null)params.set('folder',folder);
+      return request(files+(params.size?'?'+params:''),{signal});
+    },
     get:(id,{signal}={})=>request(filePath(files,id)+'?metadata=1',{signal}),
     download:(id,{signal}={})=>request(filePath(files,id),{signal,binary:true}),
     delete:(id,{signal}={})=>request(filePath(files,id),{method:'DELETE',signal}),
   };
   const setVisibility=(id,visibility,{signal}={})=>request(filePath(files,id),{method:'PUT',body:visibility,signal});
-  return service?store:{...store,setVisibility,setBrowseable:(id,browseable,options)=>setVisibility(id,{browseable},options)};
+  if(service)return store;
+  const folders=files+'/folders';
+  return {
+    ...store,
+    setVisibility,
+    setBrowseable:(id,browseable,options)=>setVisibility(id,{browseable},options),
+    getRootAccess:({signal}={})=>request(files+'/access',{signal}),
+    setRootAccess:(rootWritable,{signal}={})=>request(files+'/access',{method:'PUT',body:{rootWritable},signal}),
+    createFolder:(body,{signal}={})=>request(folders,{method:'POST',body,signal}),
+    updateFolder:(id,body,{signal}={})=>request(filePath(folders,id),{method:'PATCH',body,signal}),
+    deleteFolder:(id,{recursive,signal}={})=>request(filePath(folders,id)+query('recursive',recursive?1:null),{method:'DELETE',signal}),
+  };
 }
 
 export function createUserClient({clientId, getAccessToken, fetch} = {}) {
@@ -182,6 +219,16 @@ export function createUserClient({clientId, getAccessToken, fetch} = {}) {
   };
   return {
     peers,
+    dav:{
+      collections:({signal}={})=>request(davCollections,{signal}),
+      resources:(collection,{signal}={})=>request(davPath(collection),{signal}),
+      get:(collection,name,{signal}={})=>request(davPath(collection,name),{signal}),
+      create:(collection,name,content,{signal}={})=>request(davPath(collection,name),{method:'PUT',body:{content},davCreate:true,signal}),
+      replace:(collection,name,content,etag,{signal}={})=>request(davPath(collection,name),
+        {method:'PUT',body:{content},davMatch:davCondition(etag),signal}),
+      remove:(collection,name,etag,{signal}={})=>request(davPath(collection,name),
+        {method:'DELETE',davMatch:davCondition(etag),signal}),
+    },
     account: {
       visibility: ({signal}={})=>request('/v1/account/profile-visibility',{signal}),
       updateVisibility: (fields,{signal}={})=>request('/v1/account/profile-visibility',{method:'PUT',body:{fields},signal}),
@@ -195,6 +242,12 @@ export function createUserClient({clientId, getAccessToken, fetch} = {}) {
     connectionStatus: ({signal} = {}) => readConnectionStatus(()=>request('/me',{signal})),
     avatar: ({signal} = {}) => request('/v1/profile/avatar', {signal, binary:true}),
     friends: ({signal} = {}) => request('/v1/profile/friends', {signal}),
+    trackedItems:{
+      list:({signal}={})=>request('/v1/tracked-items',{signal}),
+      history:(id,{before,signal}={})=>request('/v1/tracked-items?id='+segment(id,36)+(before?'&before='+encodeURIComponent(before):''),{signal}),
+      create:(data,{signal}={})=>request('/v1/tracked-items',{method:'POST',body:{action:'save',data},signal}),
+      update:(id,revision,data,{signal}={})=>request('/v1/tracked-items',{method:'POST',body:{action:'save',id:segment(id,36),revision,data},signal}),
+    },
     records: createRecords(request, clientId),
     appFiles: createAppFiles(request,clientId),
     appBackups:{
@@ -225,7 +278,7 @@ export function createUserClient({clientId, getAccessToken, fetch} = {}) {
       delete: (id, {signal} = {}) => request(filePath(files, id), {method:'DELETE', signal}),
       createFolder: (body, {signal} = {}) => request(folders, {method:'POST', body, signal}),
       updateFolder: (id, body, {signal} = {}) => request(filePath(folders, id), {method:'PATCH', body, signal}),
-      deleteFolder: (id, {signal} = {}) => request(filePath(folders, id), {method:'DELETE', signal}),
+      deleteFolder: (id, {recursive,signal} = {}) => request(filePath(folders,id)+query('recursive',recursive?1:null), {method:'DELETE',signal}),
       listShared: ({signal} = {}) => request(shared, {signal}),
       getShared: (id, {signal} = {}) => request(filePath(shared, id)+'?metadata=1', {signal}),
       downloadShared: (id, {signal} = {}) => request(filePath(shared, id), {signal, binary:true}),
