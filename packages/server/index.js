@@ -6,7 +6,7 @@ export {getAccountIssue} from '@xcenter-id/client';
 export * from './data.js';
 
 export const issuer = 'https://id.xcenter.it';
-const supportedScopes = new Set(['openid', 'profile', 'email', 'age_range', 'app_data', 'friends', 'offline_access', 'files_read', 'files_write', 'shared_files_read', 'account_overview', 'account_manage']);
+const supportedScopes = new Set(['openid', 'profile', 'email', 'age_range', 'app_data', 'friends', 'offline_access', 'files_read', 'files_write', 'tracked_own','tracked_read','tracked_write','tracked_read_all','tracked_write_all','shared_files_read', 'account_overview', 'account_manage']);
 
 /** TLS options for supported Node.js IMAP and SMTP libraries. Use a mailbox-specific password. */
 export function mailClientOptions({username,password}){

@@ -1,5 +1,7 @@
 # SDK documentation
 
+[Tracked items](TRACKED_ITEMS.md) covers app permissions, updates, history, sharing and alerts.
+
 The packages provide account settings surfaces and secure sign-in integration for apps that delegate identity to X-Center ID. The provider and its account dashboard are maintained separately.
 
 - [Peer connections](PEER_CONNECTIONS.md) explains same-app discovery, calls, screen sharing and data channels.

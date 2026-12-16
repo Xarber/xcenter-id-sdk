@@ -242,6 +242,12 @@ export function createUserClient({clientId, getAccessToken, fetch} = {}) {
     connectionStatus: ({signal} = {}) => readConnectionStatus(()=>request('/me',{signal})),
     avatar: ({signal} = {}) => request('/v1/profile/avatar', {signal, binary:true}),
     friends: ({signal} = {}) => request('/v1/profile/friends', {signal}),
+    trackedItems:{
+      list:({signal}={})=>request('/v1/tracked-items',{signal}),
+      history:(id,{before,signal}={})=>request('/v1/tracked-items?id='+segment(id,36)+(before?'&before='+encodeURIComponent(before):''),{signal}),
+      create:(data,{signal}={})=>request('/v1/tracked-items',{method:'POST',body:{action:'save',data},signal}),
+      update:(id,revision,data,{signal}={})=>request('/v1/tracked-items',{method:'POST',body:{action:'save',id:segment(id,36),revision,data},signal}),
+    },
     records: createRecords(request, clientId),
     appFiles: createAppFiles(request,clientId),
     appBackups:{

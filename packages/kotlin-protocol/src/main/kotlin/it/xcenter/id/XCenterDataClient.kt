@@ -40,6 +40,10 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
 
     fun avatar() = send("/v1/profile/avatar")
     fun friends() = send("/v1/profile/friends")
+    fun trackedItems() = send("/v1/tracked-items")
+    fun trackedHistory(id:String, before:Int? = null) = send("/v1/tracked-items?id="+segment(id,36)+(before?.let { "&before=$it" } ?: ""))
+    fun saveTrackedItem(data:JSONObject,id:String? = null,revision:Int? = null) =
+        send("/v1/tracked-items","POST",JSONObject().put("action","save").put("data",data).put("id",id).put("revision",revision))
     fun publicProfile(username: String) = send("/public/profiles/${handle(username)}", authenticated = false)
     fun publicAvatar(username: String) = send("/public/profiles/${handle(username)}/avatar", authenticated = false)
     fun appIcon(registrationId: String) = send("/public/app-icons/${segment(registrationId, 36)}", authenticated = false)

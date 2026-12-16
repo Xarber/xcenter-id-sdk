@@ -112,6 +112,12 @@ export interface UserClient {
   connectionStatus(options?:Options):Promise<ConnectionStatus>;
   avatar(options?:Options):Promise<Response>;
   friends(options?:Options):Promise<{friends:{username:string;sub?:string}[]}>;
+  trackedItems:{
+    list(options?:Options):Promise<{items:TrackedItem[]}>;
+    history(id:string,options?:Options & {before?:number}):Promise<{history:TrackedItem[]}>;
+    create(data:TrackedData,options?:Options):Promise<{id:string;revision:number}>;
+    update(id:string,revision:number,data:Partial<TrackedData>,options?:Options):Promise<{id:string;revision:number}>;
+  };
   records:Records;
   appFiles:UserAppFiles;
   appBackups:{
@@ -150,7 +156,7 @@ export function createAppFiles(request:ReturnType<typeof createTransport>,client
 export function createAppFiles(request:ReturnType<typeof createTransport>,clientId:string,service?:false):UserAppFiles;
 export function createRecords(request:ReturnType<typeof createTransport>,clientId:string):Records;
 
-export const scopes: readonly ['openid','profile','email','age_range','app_data','friends','offline_access','files_read','files_write','shared_files_read','account_overview','account_manage'];
+export const scopes: readonly ['openid','profile','email','age_range','app_data','friends','offline_access','files_read','files_write','tracked_own','tracked_read','tracked_write','tracked_read_all','tracked_write_all','shared_files_read','account_overview','account_manage'];
 export type PublicScope = (typeof scopes)[number];
 export interface OAuthTransaction {state:string;nonce:string;verifier:string;expiresAt:number}
 export interface PublicTokens {access_token:string;token_type:string;id_token?:string;refresh_token?:string;expires_in?:number;scope?:string}
@@ -170,3 +176,6 @@ export function publicConfig(options?:PublicConfigOptions):{clientId:string;redi
 export function loadPublicConfig(options?:PublicConfigOptions & {file?:string;fetch?:typeof fetch}):Promise<ReturnType<typeof publicConfig>>;
 
 export {createSessionTokenSource, type SessionTokens} from "./session.js";
+
+export type TrackedData={name:string;icon?:string;battery?:number|null;location?:{latitude:number;longitude:number}|null;fields?:Array<{label:string;icon:string;value:string|number|boolean}>};
+export type TrackedItem={id:string;client:string;actor:string;updated:number;revision:number;data:TrackedData};

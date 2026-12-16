@@ -108,6 +108,16 @@ public struct XCenterDataClient {
 
     public func avatar() async throws -> Data { try await request(["v1","profile","avatar"]) }
     public func friends() async throws -> Data { try await request(["v1","profile","friends"]) }
+    public func trackedItems() async throws -> Data { try await request(["v1","tracked-items"]) }
+    public func trackedHistory(_ id:String, before:Int? = nil) async throws -> Data {
+        try await request(["v1","tracked-items"],queryItems:[URLQueryItem(name:"id",value:id)] + (before.map { [URLQueryItem(name:"before",value:String($0))] } ?? []))
+    }
+    public func saveTrackedItem(_ data:[String:Any], id:String? = nil, revision:Int? = nil) async throws -> Data {
+        var input:[String:Any] = ["action":"save","data":data]
+        input["id"] = id
+        input["revision"] = revision
+        return try await request(["v1","tracked-items"],method:"POST",body:JSONSerialization.data(withJSONObject:input))
+    }
     public func publicProfile(_ username: String) async throws -> Data {
         try await request(["public","profiles",try validUsername(username)], authenticated: false)
     }

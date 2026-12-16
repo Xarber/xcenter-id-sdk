@@ -48,6 +48,10 @@ class XCenterDataClient {
 
   Future<Uint8List> avatar() => _send('/v1/profile/avatar');
   Future<Uint8List> friends() => _send('/v1/profile/friends');
+  Future<Uint8List> trackedItems() => _send('/v1/tracked-items');
+  Future<Uint8List> trackedHistory(String id,{int? before}) => _send('/v1/tracked-items',query:{'id':id,if(before!=null)'before':before.toString()});
+  Future<Uint8List> saveTrackedItem(Map<String,dynamic> data,{String? id,int? revision}) =>
+      _send('/v1/tracked-items',method:'POST',body:{'action':'save','data':data,if(id!=null)'id':id,if(revision!=null)'revision':revision});
   Future<Uint8List> publicProfile(String username) => _send('/public/profiles/${_handle(username)}', authenticated: false);
   Future<Uint8List> publicAvatar(String username) => _send('/public/profiles/${_handle(username)}/avatar', authenticated: false);
   Future<Uint8List> appIcon(String id) => _send('/public/app-icons/${_segment(id, 36)}', authenticated: false);

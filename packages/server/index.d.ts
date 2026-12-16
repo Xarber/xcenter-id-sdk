@@ -10,7 +10,7 @@ export interface ServerConfigOptions {
 export function loadXCenterConfig(options?:ServerConfigOptions):ServerConfigOptions & {clientId:string;scopes:Scope[]};
 export const issuer: 'https://id.xcenter.it';
 export type Scope = 'openid' | 'profile' | 'email' | 'age_range' | 'app_data' | 'friends' | 'offline_access' |
-  'files_read' | 'files_write' | 'shared_files_read' | 'account_overview' | 'account_manage';
+  'files_read' | 'files_write' | 'tracked_own' | 'tracked_read' | 'tracked_write' | 'tracked_read_all' | 'tracked_write_all' | 'shared_files_read' | 'account_overview' | 'account_manage';
 export interface LoginTransaction {state:string;nonce:string;verifier:string;expiresAt:number}
 export interface DeviceTransaction {nonce:string;expiresAt:number;response:{device_code:string;expires_in:number;interval?:number}}
 export interface Tokens {

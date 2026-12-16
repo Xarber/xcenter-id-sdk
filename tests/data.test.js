@@ -343,3 +343,20 @@ test('DAV SDK uses collection routes and preserves conditional writes',async()=>
   assert.ok(captured.every(([, ,headers])=>headers.Authorization==='Bearer fixture-token'));
   assert.throws(()=>client.dav.get(id,'../invalid.vcf'),/resource name/);
 });
+
+test('tracked items use the item ID and revision without an app lookup',async()=>{
+  const calls=[];
+  const user=createUserClient({clientId:'example',getAccessToken:()=> 'fixture-token',fetch:async(url,request)=>{
+    calls.push([new URL(url).pathname+new URL(url).search,request.body&&JSON.parse(request.body)]);
+    return Response.json({items:[]});
+  }});
+  const id='329a7587-b17e-48f4-93bc-1a8ca732251d';
+  await user.trackedItems.list();
+  await user.trackedItems.create({name:'Keys'});
+  await user.trackedItems.update(id,2,{battery:10});
+  await user.trackedItems.history(id,{before:3});
+  assert.equal(calls[0][0],'/v1/tracked-items');
+  assert.deepEqual(calls[1][1],{action:'save',data:{name:'Keys'}});
+  assert.deepEqual(calls[2][1],{action:'save',id,revision:2,data:{battery:10}});
+  assert.equal(calls[3][0],'/v1/tracked-items?id='+id+'&before=3');
+});

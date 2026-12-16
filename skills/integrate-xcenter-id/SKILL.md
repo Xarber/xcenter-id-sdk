@@ -84,3 +84,7 @@ Use the SDK's authorized file listing and metadata methods. Read `favorite === t
 Scope offline reads and queued uploads to the issuer and signed-in subject. Show cached content with refresh feedback, revalidate access and destination before uploading, and stop on expiry, revocation or account change. Never persist secure-folder content, thumbnails or listings. The `offline_access` grant renews sessions and does not grant file access.
 
 Calendar and Contacts in the sidebar are first-party views. Request only the needed `calendars_read`, `calendars_write`, `contacts_read` or `contacts_write` scopes and verify collection grants with the user DAV client. Never collect the shared Internet Account password.
+
+## Tracked items
+
+Use the signed-in user client and request only the necessary scopes. Use `tracked_own` for creation and own updates. For another app, request `tracked_read` and additionally `tracked_write` for updates. The user must select that app in Home → Tracked items → Access across apps. Reserve `tracked_read_all` and `tracked_write_all` for explicit account-wide use cases. Keep location private. Send the item ID and current revision on updates. On conflict refresh and reconcile. Never silently create a replacement.
