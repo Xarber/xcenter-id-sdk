@@ -72,7 +72,7 @@ export interface UserAppFiles extends ContainerFiles<AppUpload> {
   setBrowseable(id:string,browseable:boolean,options?:Options):Promise<{ok:true}>;
 }
 export interface PeerSession {id:string;proof:string;expiresIn:number}
-export interface PeerJSSession {id:string;key:string;token:string;path:string;connectWithin:number}
+export interface PeerJSSession {host:string;port:number;id:string;key:string;token:string;path:string;connectWithin:number}
 export type PeerMessageType = 'offer' | 'answer' | 'candidate' | 'hangup';
 export interface PeerMessage {type:PeerMessageType;data:{[key:string]:Json}}
 export interface AccountSummary {storage:{used:number;capacity:number};connectedApps:number}

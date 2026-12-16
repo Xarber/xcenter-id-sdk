@@ -1,6 +1,6 @@
 # Calendar and contact data
 
-Request the specific `calendars_read`, `calendars_write`, `contacts_read` or `contacts_write` scope during sign-in. The user must then grant access to individual collections under **Calendar and contact accounts** in X-Center ID Settings. These scopes do not expose credentials or private friend contact links.
+Request the specific `calendars_read`, `calendars_write`, `contacts_read` or `contacts_write` scope during sign-in. The user must then grant access to individual X-Center hosted collections under **Calendar and Contacts access** in X-Center ID Settings. These scopes do not expose credentials or private friend contact links.
 
 ```js
 const {collections} = await user.dav.collections();
