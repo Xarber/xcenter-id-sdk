@@ -14,7 +14,9 @@ Use a signed-in user token. Request the narrowest applicable permissions during 
 | `tracked_read_all` | Read across the account, including manual items and their history. |
 | `tracked_write_all` | Update across the account with `tracked_read_all`. |
 
-For selected sources, open **Home → Tracked items → Access across apps**, select the receiving app and choose **Read** or **Read and update** for each source. **Off** removes that source grant. Global grants apply independently. Revoke those in Permissions to restrict access to individual sources. Check the actual grants before requesting more access.
+For selected sources, open **Permissions → receiving app → Data this app can access**. Under each source, turn on **Read tracked items** and, if appropriate, confirm **Update tracked items**. X-Center ID is the source for items added manually. You can also edit the same grant in **Permissions → source app → Data shared from this app**. Reading includes location and history. Turning off updates keeps read access. Turning off reading removes both for that source.
+
+The receiving app must first request the matching sign-in scopes. Each source switch is off until explicitly approved. Account-wide grants apply independently. To stop all access, also check **Sign-in permissions** on the receiving app. Source trust rules still apply. The private dashboard controls are unavailable to app tokens. The existing user SDK methods and stored approvals remain valid.
 
 ## User API
 

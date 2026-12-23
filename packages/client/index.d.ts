@@ -156,7 +156,13 @@ export function createAppFiles(request:ReturnType<typeof createTransport>,client
 export function createAppFiles(request:ReturnType<typeof createTransport>,clientId:string,service?:false):UserAppFiles;
 export function createRecords(request:ReturnType<typeof createTransport>,clientId:string):Records;
 
-export const scopes: readonly ['openid','profile','email','age_range','app_data','friends','offline_access','files_read','files_write','tracked_own','tracked_read','tracked_write','tracked_read_all','tracked_write_all','shared_files_read','account_overview','account_manage'];
+export const scopes: readonly ['openid','profile','email','age_range','app_data','friends','offline_access',
+  'files_read','files_write','tracked_own','tracked_read','tracked_write','tracked_read_all','tracked_write_all','shared_files_read',
+  'calendars_read','calendars_write','contacts_read','contacts_write',
+  'manage_photo_libraries','manage_music_libraries','manage_recording_libraries','manage_note_libraries',
+  'manage_pdf_libraries','manage_code_libraries','manage_zip_libraries','manage_app_libraries',
+  'manage_vector_libraries','manage_spreadsheet_libraries','manage_presentation_libraries','manage_model_libraries',
+  'account_overview','account_manage'];
 export type PublicScope = (typeof scopes)[number];
 export interface OAuthTransaction {state:string;nonce:string;verifier:string;expiresAt:number}
 export interface PublicTokens {access_token:string;token_type:string;id_token?:string;refresh_token?:string;expires_in?:number;scope?:string}

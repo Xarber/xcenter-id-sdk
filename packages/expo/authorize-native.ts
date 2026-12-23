@@ -3,6 +3,8 @@ import { randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
 import {matchesNativeCallback} from './managed-signin-urls';
 
+import {scopes as supportedScopes} from '@xcenter-id/client';
+
 export type NativeAuthorizationOptions = {
   issuer: string;
   clientId: string;
@@ -49,7 +51,7 @@ export async function authorizeNative({ issuer, clientId, redirectUri,scopes=['o
     [discovery.authorizationEndpoint,discovery.tokenEndpoint].some(endpoint=>new URL(endpoint).origin!==new URL(issuer).origin)) {
     throw new Error('Invalid issuer discovery');
   }
-  if(scopes.length>17||scopes.some(scope=>!['openid','profile','email','age_range','app_data','friends','offline_access','files_read','files_write','tracked_own','tracked_read','tracked_write','tracked_read_all','tracked_write_all','shared_files_read','account_overview','account_manage'].includes(scope)))throw new Error('Unsupported X-Center permission scope');
+  if(scopes.length>supportedScopes.length||scopes.some(scope=>!(supportedScopes as readonly string[]).includes(scope)))throw new Error('Unsupported X-Center permission scope');
   if(providedNonce&&!/^[A-Za-z0-9_-]{22,256}$/.test(providedNonce))throw new Error('Use a cryptographically random transaction nonce');
   const nonce = providedNonce??randomUUID();
   const request = new AuthRequest({

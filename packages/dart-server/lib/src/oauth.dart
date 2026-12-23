@@ -6,7 +6,12 @@ import 'package:jose/jose.dart';
 
 const issuer = 'https://id.xcenter.it';
 const supportedScopes = {'openid','profile','email','age_range','app_data','friends','offline_access',
-  'files_read','files_write','tracked_own','tracked_read','tracked_write','tracked_read_all','tracked_write_all','shared_files_read','account_overview','account_manage'};
+  'files_read','files_write','tracked_own','tracked_read','tracked_write','tracked_read_all','tracked_write_all','shared_files_read',
+  'calendars_read','calendars_write','contacts_read','contacts_write',
+  'manage_photo_libraries','manage_music_libraries','manage_recording_libraries','manage_note_libraries',
+  'manage_pdf_libraries','manage_code_libraries','manage_zip_libraries','manage_app_libraries',
+  'manage_vector_libraries','manage_spreadsheet_libraries','manage_presentation_libraries','manage_model_libraries',
+  'account_overview','account_manage'};
 
 class XCenterOAuthError implements Exception {
   final int httpStatus;

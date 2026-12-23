@@ -1,5 +1,10 @@
 # Changelog
 
+## In development · 23 December 2026
+
+- Request library, calendar and contact scopes with the same sign-in clients used for tracked items. See [permission selection](docs/CONFIGURATION.md#choose-permissions).
+- Select tracked item sources and updates under Permissions in X-Center ID. Existing approvals remain valid.
+
 ## Account connection recovery
 
 - Account Overview shows an email eligibility warning and opens the registered sign-in flow for reauthorization.

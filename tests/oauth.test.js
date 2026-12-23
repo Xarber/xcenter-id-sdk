@@ -75,3 +75,29 @@ test('validates PKCE state, RSA signature, issuer, audience, nonce and subject o
   expectedSubject='other';
   await assert.rejects(client.refresh('fixture-old','subject'),/subject/);
 });
+
+test('all clients can request item, Internet Account and library access without adding unrelated scopes',async()=>{
+  const {scopes}=await import('@xcenter-id/client');
+  const {readFileSync}=await import('node:fs');
+  const expected=['tracked_own','tracked_read','tracked_write','tracked_read_all','tracked_write_all',
+    'contacts_read','contacts_write','calendars_read','calendars_write',
+    ...['photo','music','recording','note','pdf','code','zip','app','vector','spreadsheet','presentation','model'].map(name=>'manage_'+name+'_libraries')];
+  const client=createPublicOAuthClient({clientId:'registered',redirectUri:'https://client.example.test/callback'});
+  for(const scope of expected){
+    const {url}=await client.begin({scopes:[scope]});
+    assert.equal(url.searchParams.get('scope'),'openid '+scope);
+  }
+  await assert.rejects(client.begin({scopes:['read_everything']}),/Unsupported/);
+  const read=file=>readFileSync(new URL('../packages/'+file,import.meta.url),'utf8');
+  for(const [file,pattern] of [
+    ['client/index.d.ts',/export const scopes: readonly \[([^\]]+)\]/],
+    ['kotlin-protocol/src/main/kotlin/it/xcenter/id/XCenterOAuth.kt',/val scopes = setOf\(([^)]+)\)/],
+    ['dart-server/lib/src/oauth.dart',/const supportedScopes = \{([^}]+)\}/],
+    ['swift/Sources/XCenterID/OAuth.swift',/let supportedScopes: Set<String> = \[([^\]]+)\]/],
+  ]){
+    const declared=read(file).match(pattern)[1].replace(/['"\s]/g,'').split(',');
+    assert.deepEqual(declared,[...scopes],file);
+  }
+  assert.match(read('expo/authorize-native.ts'),/scopes as supportedScopes/);
+  assert.match(read('server/index.js'),/new Set\(permissionScopes\)/);
+});
