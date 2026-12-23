@@ -47,3 +47,5 @@ Strict Expo and JavaScript declarations, installed Node source packages, and loc
 ### 23 December 2026 · Permission parity with the provider
 
 AUTHN-362 · Implemented on testing. The sign-in clients now recognize all 12 library-management scopes and the 4 Calendar and Contacts scopes alongside the 5 existing tracked item scopes. The Node and Expo clients use the browser client's list. Incoming and outgoing item access is managed in Permissions. SDK methods are unchanged. Dependency-free source comparison covers Swift, Kotlin and Dart alongside the JavaScript declarations. The 23 SDK tests passed with installed Node 24, Chrome, Playwright and OpenID Client. Swift syntax passed. No device OAuth result or package publication is implied.
+
+AUTHN-363 · 23 December 2026. Documented the complete DAV document contract including contact labels, photos, extended event metadata and custom fields. Raw resource operations stay compatible across SDKs. The JavaScript replacement regression test and all 24 SDK tests passed. Real iOS contact and calendar synchronization remains unverified.

@@ -4,6 +4,7 @@
 
 - Request library, calendar and contact scopes with the same sign-in clients used for tracked items. See [permission selection](docs/CONFIGURATION.md#choose-permissions).
 - Select tracked item sources and updates under Permissions in X-Center ID. Existing approvals remain valid.
+- See [extended contact and event data](docs/DAV.md#extended-contacts-and-calendar-events) for labelled methods, photo handling and reminder round trips.
 
 ## Account connection recovery
 

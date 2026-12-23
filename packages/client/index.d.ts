@@ -83,8 +83,10 @@ export interface DavResource {name:string;etag:string|null}
 export interface DavClient {
   collections(options?:Options):Promise<{collections:DavCollection[]}>;
   resources(collection:string,options?:Options):Promise<{resources:DavResource[];truncated:boolean}>;
+  /** Complete vCard or iCalendar text, including photos, labels, alarms and custom fields. */
   get(collection:string,name:string,options?:Options):Promise<DavResource & {content:string}>;
   create(collection:string,name:string,content:string,options?:Options):Promise<{ok:true;etag:string|null}>;
+  /** Replace the complete document using its strong ETag. Preserve unknown properties. */
   replace(collection:string,name:string,content:string,etag:string,options?:Options):Promise<{ok:true;etag:string|null}>;
   remove(collection:string,name:string,etag:string,options?:Options):Promise<{ok:true;etag:string|null}>;
 }

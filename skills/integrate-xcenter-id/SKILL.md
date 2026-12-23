@@ -85,6 +85,8 @@ Scope offline reads and queued uploads to the issuer and signed-in subject. Show
 
 Calendar and Contacts in the sidebar are first-party views. Request only the needed `calendars_read`, `calendars_write`, `contacts_read` or `contacts_write` scopes and verify collection grants with the user DAV client. Never collect the shared Internet Account password.
 
+Preserve full vCard and iCalendar text during SDK edits, including grouped X-ABLabel fields, inline photos, custom properties, time zones, recurrence exceptions and alarms. Use the current strong ETag and reconcile conflicts. Never replace a contact from a compact list summary or load remote photo URLs automatically. See [extended DAV data](https://github.com/Xarber/xcenter-id-sdk/blob/testing/docs/DAV.md#extended-contacts-and-calendar-events).
+
 ## Tracked items
 
 Use the signed-in user client and request only the necessary scopes. Use `tracked_own` for creation and own updates. For another app, request `tracked_read` and additionally `tracked_write` for updates. Direct the user to **Permissions → receiving app → Data this app can access**. Under the source, enable **Read tracked items** and confirm **Update tracked items** only for writes. The same grant appears in **Data shared from this app** on the source. Reading includes location and history. Revoking source reading also revokes writing. Never recreate these switches in the client or call the private dashboard endpoints. A broader account-wide grant remains independent. Reserve `tracked_read_all` and `tracked_write_all` for explicit account-wide use cases. Keep location private. Send the item ID and current revision on updates. On conflict refresh and reconcile. Never silently create a replacement.

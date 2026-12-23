@@ -360,3 +360,32 @@ test('tracked items use the item ID and revision without an app lookup',async()=
   assert.deepEqual(calls[2][1],{action:'save',id,revision:2,data:{battery:10}});
   assert.equal(calls[3][0],'/v1/tracked-items?id='+id+'&before=3');
 });
+
+test('DAV editors preserve extended cards, folded images, reminders and opaque fields when replacing a resource', async()=>{
+  const id='00000000-0000-4000-8000-000000000001';
+  const documents={
+    'test.vcf':['BEGIN:VCARD','VERSION:3.0','UID:test','FN:Sample','item1.TEL;TYPE=CELL:12345','item1.X-ABLabel:Lab',
+      'PHOTO;ENCODING=b;TYPE=JPEG:/9j/',' YWJj','X-CLIENT-ONLY:keep','END:VCARD',''].join('\r\n'),
+    'test.ics':['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Example//Calendar//EN','BEGIN:VEVENT','UID:test',
+      'DTSTAMP:20261010T123456Z','DTSTART:20261230T100000Z','SUMMARY:Sample','TRANSP:TRANSPARENT','PRIORITY:3',
+      'X-XCENTER-FIELD;X-LABEL=R2F0ZQ:south','BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT15M','DESCRIPTION:Reminder',
+      'END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n'),
+  };
+  const writes=[];
+  const client=createUserClient({clientId:'fixture',getAccessToken:()=> 'fixture-token',fetch:async(url,request)=>{
+    const name=new URL(url).pathname.split('/').pop();
+    if(request.method==='PUT'){
+      assert.equal(request.headers['If-Match'],'"v1"');
+      writes.push(JSON.parse(request.body).content);
+      return Response.json({ok:true,etag:'"v2"'});
+    }
+    return Response.json({name,etag:'"v1"',content:documents[name]});
+  }});
+  for(const [name,content] of Object.entries(documents)){
+    const resource=await client.dav.get(id,name);
+    assert.equal(resource.content,content);
+    const saved=await client.dav.replace(id,name,resource.content.replace(':Sample\r\n',':Revised\r\n'),resource.etag);
+    assert.equal(saved.etag,'"v2"');
+    assert.equal(writes.at(-1),content.replace(':Sample\r\n',':Revised\r\n'));
+  }
+});
