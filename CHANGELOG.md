@@ -1,5 +1,9 @@
 # Changelog
 
+## In development · 26 December 2026
+
+- Identify task, event and contact collections by the optional DAV `component` field. [Use a shared reminders list](docs/DAV.md#reminders).
+
 ## In development · 23 December 2026
 
 - Request library, calendar and contact scopes with the same sign-in clients used for tracked items. See [permission selection](docs/CONFIGURATION.md#choose-permissions).

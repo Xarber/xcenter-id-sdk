@@ -85,6 +85,8 @@ Scope offline reads and queued uploads to the issuer and signed-in subject. Show
 
 Calendar and Contacts in the sidebar are first-party views. Request only the needed `calendars_read`, `calendars_write`, `contacts_read` or `contacts_write` scopes and verify collection grants with the user DAV client. Never collect the shared Internet Account password.
 
+Use `user.dav.collections()` or `listDavCollections()` to identify allowed collections by `component`. Calendar events (`VEVENT`) and reminders (`VTODO`) use separate collection IDs and grants with the same calendar scopes. Read or write only the selected collection. If `component` is missing, never assume task support. An event’s `VALARM` controls its alert. Use `VTODO` for a checkable task. Keep task UIDs, alarms, time zones, recurrence details, extended fields and the current ETag when editing a complete `.ics` document.
+
 Preserve full vCard and iCalendar text during SDK edits, including grouped X-ABLabel fields, inline photos, custom properties, time zones, recurrence exceptions and alarms. Use the current strong ETag and reconcile conflicts. Never replace a contact from a compact list summary or load remote photo URLs automatically. See [extended DAV data](https://github.com/Xarber/xcenter-id-sdk/blob/testing/docs/DAV.md#extended-contacts-and-calendar-events).
 
 ## Tracked items

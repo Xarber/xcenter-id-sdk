@@ -111,3 +111,7 @@ const marked = current.favorite === true;
 ```
 
 Swift, Kotlin and Dart clients read the same JSON property from list entries and `getFile` or `getAppFile` results. A delegated read does not grant favorite mutation, access to secure folders or access to another app's data.
+
+## Calendars and contacts
+
+Use `user.dav.collections()` or `listDavCollections()` to identify allowed collections by `component`. Calendar events (`VEVENT`) and reminders (`VTODO`) use separate collection IDs and grants with the same calendar scopes. Read or write only the selected collection. If `component` is missing, never assume task support. An event’s `VALARM` controls its alert. Use `VTODO` for a checkable task. Keep task UIDs, alarms, time zones, recurrence details, extended fields and the current ETag when editing a complete `.ics` document. Use the sign-in scopes `calendars_read`, `calendars_write`, `contacts_read` or `contacts_write` only for requested features. The user must also approve each collection in Settings.

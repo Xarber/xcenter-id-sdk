@@ -344,6 +344,23 @@ test('DAV SDK uses collection routes and preserves conditional writes',async()=>
   assert.throws(()=>client.dav.get(id,'../invalid.vcf'),/resource name/);
 });
 
+test('a writable VTODO collection is identified independently of event grants and labels',async()=>{
+  const event='00000000-0000-4000-8000-000000000001',task='00000000-0000-4000-8000-000000000002';
+  const c={kind:'caldav',label:'Personal',read:true,write:true};
+  const calls=[];
+  const client=createUserClient({clientId:'fixture',getAccessToken:()=> 'fixture-token',fetch:async(url,request)=>{
+    if(request.method==='GET')return Response.json({collections:[{...c,id:event,component:'VEVENT'},{...c,id:task,component:'VTODO'}]});
+    calls.push({path:new URL(url).pathname,body:JSON.parse(request.body),condition:request.headers['If-None-Match']});
+    return Response.json({ok:true});
+  }});
+  const {collections}=await client.dav.collections();
+  const list=collections.find(c=>c.component==='VTODO'&&c.write);
+  const content=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Example//Tasks//EN','BEGIN:VTODO','UID:example',
+    'DTSTAMP:20261226T080000Z','SUMMARY:Collect prints','STATUS:NEEDS-ACTION','END:VTODO','END:VCALENDAR',''].join('\\r\\n');
+  await client.dav.create(list.id,'task.ics',content);
+  assert.deepEqual(calls,[{path:'/v1/dav/collections/'+task+'/resources/task.ics',body:{content},condition:'*'}]);
+});
+
 test('tracked items use the item ID and revision without an app lookup',async()=>{
   const calls=[];
   const user=createUserClient({clientId:'example',getAccessToken:()=> 'fixture-token',fetch:async(url,request)=>{

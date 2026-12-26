@@ -1,4 +1,4 @@
-# Calendar and contact data
+# Calendar, reminders and contact data
 
 Request the specific `calendars_read`, `calendars_write`, `contacts_read` or `contacts_write` scope during sign-in. The user must then grant access to individual X-Center hosted collections under **Calendar and Contacts access** in X-Center ID Settings. These scopes do not expose credentials or private friend contact links.
 
@@ -17,6 +17,40 @@ if (selected) {
 Use `create(collection, name, content)` for a new `.ics` or `.vcf` file. Use `replace(collection, name, content, etag)` and `remove(collection, name, etag)` with the current ETag. If the server responds with 409, fetch the new version and reconcile the change before retrying. If a strong ETag is unavailable, do not attempt an unconditional edit or deletion.
 
 Swift, Kotlin and Dart expose `listDavCollections`, `listDavResources`, `getDavResource`, `createDavResource`, `replaceDavResource` and `deleteDavResource`. This interface uses an app's user access token. Backend service keys do not grant calendar or contacts access. Provider and installed-platform acceptance are pending on the development branch. [Provider contract](https://github.com/Xarber/xcenter-id/blob/testing/docs/DAV.md)
+
+## Reminders
+
+In X-Center ID, **Calendar → Reminders** shows checkable tasks for the selected day. **No date** contains unscheduled tasks. A separate **Events** section displays appointments. On an Internet Accounts client, enable Calendars and Reminders for the hosted CalDAV account.
+
+Apps need the user token, the relevant `calendars_read` or `calendars_write` scope and explicit access to the Reminders collection. Sharing the event calendar does not grant access to tasks. Existing apps continue to use the same methods.
+
+| Collection component | Document | Content |
+| --- | --- | --- |
+| `VTODO` | `.ics` | A reminder with optional due date and completion state |
+| `VEVENT` | `.ics` | An event with optional `VALARM` alerts |
+| `VCARD` | `.vcf` | A contact |
+
+Use `component` from `user.dav.collections()` or the decoded JSON of `listDavCollections()`. Older servers may omit this field. Do not select by name, array position or file extension. Show an unavailable state if a task list is missing.
+
+```js
+// Browser, Expo and Node user clients. Run after the user chooses Add.
+const {collections} = await user.dav.collections();
+const tasks = collections.find(c => c.component === 'VTODO' && c.write);
+if (tasks) {
+  const id = crypto.randomUUID(); // Or a platform UUID generator
+  const stamp = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const document = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Example//Tasks//EN',
+    'BEGIN:VTODO', 'UID:' + id, 'DTSTAMP:' + stamp,
+    'SUMMARY:Collect prints', 'DUE;VALUE=DATE:20270115',
+    'STATUS:NEEDS-ACTION', 'PERCENT-COMPLETE:0',
+    'END:VTODO', 'END:VCALENDAR', ''
+  ].join('\r\n');
+  await user.dav.create(tasks.id, id + '.ics', document);
+}
+```
+
+For user-supplied values use an iCalendar encoder that escapes fields and folds lines. To complete an existing task, read the current document, set `STATUS:COMPLETED`, `PERCENT-COMPLETE:100` and `COMPLETED` with a UTC instant. To reopen it, remove `COMPLETED` and set `STATUS:NEEDS-ACTION` and `PERCENT-COMPLETE:0`. Keep UIDs, nested alarms, time zone definitions, recurrence exceptions and other client properties. Replace the full document with its original ETag. If your app does not handle recurrence, leave repeating tasks read-only. See the [provider's CalDAV instructions](https://github.com/Xarber/xcenter-id/blob/testing/docs/DAV.md#reminders-in-calendar).
 
 ## Extended contacts and calendar events
 
