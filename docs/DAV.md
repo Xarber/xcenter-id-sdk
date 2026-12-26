@@ -16,7 +16,7 @@ if (selected) {
 
 Use `create(collection, name, content)` for a new `.ics` or `.vcf` file. Use `replace(collection, name, content, etag)` and `remove(collection, name, etag)` with the current ETag. If the server responds with 409, fetch the new version and reconcile the change before retrying. If a strong ETag is unavailable, do not attempt an unconditional edit or deletion.
 
-Swift, Kotlin and Dart expose `listDavCollections`, `listDavResources`, `getDavResource`, `createDavResource`, `replaceDavResource` and `deleteDavResource`. This interface uses an app's user access token. Backend service keys do not grant calendar or contacts access. Provider and installed-platform acceptance are pending on the development branch. [Provider contract](https://github.com/Xarber/xcenter-id/blob/testing/docs/DAV.md)
+Swift, Kotlin and Dart expose `listDavCollections`, `listDavResources`, `getDavResource`, `createDavResource`, `replaceDavResource` and `deleteDavResource`. This interface uses an app's user access token. Backend service keys do not grant calendar or contacts access. Check the live collection response before offering reminders. An older issuer may expose only events. [Provider contract](https://github.com/Xarber/xcenter-id/blob/main/docs/DAV.md)
 
 ## Reminders
 

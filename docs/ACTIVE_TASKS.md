@@ -53,3 +53,7 @@ AUTHN-363 · 23 December 2026. Documented the complete DAV document contract inc
 ### 26 December 2026 · Reminders in Calendar
 
 AUTHN-367 · Implemented on testing. The delegated collection response optionally advertises VEVENT, VTODO or VCARD. Use the existing raw document SDK methods in every language and require a separate grant for tasks. The [guide](DAV.md#reminders), TypeScript declaration and integration instructions include the new field. All 22 non-browser Node data, mail, OAuth and URL tests passed in a disposable copy using existing OpenID Client 6.9.0. The provider's synthetic Foundation client also exchanged VTODO resources with its dashboard. Real iPhone task round trips require the provider update.
+
+### 26 December 2026 · Provider 1.15.0 source release
+
+SDK-015 / AUTHN-341 · In Progress. Reconcile source versions and versioned client references with the changes since `9b7af00`. Local Node 24 and Chrome on macOS passed all 25 cases including three browser exercises with the dependency versions from the lockfile. The SDK [beta review](https://github.com/Xarber/xcenter-id-sdk/pull/1) requires a passing platform matrix and the matching 1.15.0 issuer. Verify the served API and guides before promoting reviewed source to beta and main. No new package registry or mobile distribution is involved. Real mobile sign-in and calendar-account round trips require installed client access.
