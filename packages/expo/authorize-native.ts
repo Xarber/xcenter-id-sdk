@@ -1,7 +1,7 @@
 import { AuthRequest, CodeChallengeMethod, ResponseType, fetchDiscoveryAsync } from 'expo-auth-session';
 import { randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
-import {matchesNativeCallback} from './managed-signin-urls';
+import {isNativeCancellation,matchesNativeCallback} from './managed-signin-urls';
 
 import {scopes as supportedScopes} from '@xcenter-id/client';
 
@@ -61,6 +61,7 @@ export async function authorizeNative({ issuer, clientId, redirectUri,scopes=['o
   const expiresAt = Date.now() + 10 * 60_000;
   const result = await request.promptAsync(discovery,{preferUniversalLinks:true});
   if (result.type === 'cancel' || result.type === 'dismiss') return null;
+  if (result.type === 'error' && isNativeCancellation(result.url,redirectUri,request.state,issuer)) return null;
   if (result.type !== 'success' || result.params.state !== request.state ||
     !result.params.code || !request.codeVerifier || !matchesNativeCallback(result.url,redirectUri)) {
     throw new Error('Authorization could not be completed');

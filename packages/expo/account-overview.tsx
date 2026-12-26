@@ -105,6 +105,7 @@ export function AccountOverview({profile,clientId,signIn,iosBackendSignIn,webSig
       else if(native){
         const result=await authorizeNative({...native,issuer:'https://id.xcenter.it'});
         if(result)await native.onAuthorized(result);
+        else await native.onCancel?.();
       }
     }catch(failure){setError(failure instanceof Error?failure.message:'Could not sign in.');}
     finally{signingIn.current=false;setPending(false);}

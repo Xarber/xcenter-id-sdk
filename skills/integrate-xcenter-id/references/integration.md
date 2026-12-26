@@ -22,6 +22,8 @@ Use the [official SDK](frameworks.md) first. The [manual developer guide](https:
 4. Authenticate a confidential client's exchange using HTTP Basic on the backend. For a registered public native client, use its client ID and PKCE. Map the verified issuer and pairwise subject to the product's account and issue the product's own session.
 5. For delegated reads, use the returned bearer access token against discovered UserInfo or the documented hosted data route when the app is active and authorized for `app_data`. Treat failure after unlink or deletion as lost access.
 
+Handle cancellation in the original app. Validate the callback against the pending attempt, including its state and issuer. On a user denial, clear that attempt, dismiss the sign-in sheet or replace the callback page with the saved app screen. Use an app-owned route stored before sign-in. Never follow a return URL from the callback. Keep existing sessions and grants, skip token exchange and do not restart authorization automatically. Test Cancel before sign-in, during consent and when adding permissions. Verify the app stops waiting and the user can start a fresh request.
+
 Follow [session renewal and account UI](sessions-and-ui.md) for the preferred secure browser handoff and long-lived product sessions.
 
 ## Required Expo package for Expo / React Native

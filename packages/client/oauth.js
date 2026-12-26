@@ -102,7 +102,19 @@ export function createPublicOAuthClient({fetch:send=globalThis.fetch,crypto=glob
           !transaction||!Number.isFinite(transaction.expiresAt)||transaction.expiresAt<=now()||
           ![transaction.state,transaction.nonce,transaction.verifier].every(value=>typeof value==='string'&&characters.test(value))||
           url.searchParams.getAll('state').length!==1||url.searchParams.get('state')!==transaction.state||
-          url.searchParams.has('error')||url.searchParams.getAll('code').length!==1||!url.searchParams.get('code')){
+          url.searchParams.getAll('iss').length>1||url.searchParams.has('iss')&&url.searchParams.get('iss')!==issuer){
+        throw new Error('Invalid or expired X-Center ID authorization response.');
+      }
+      const params=url.searchParams;
+      // Preserve complete()'s success type. Match the Node OIDC client's error
+      // discriminator so shared callbacks can return to the initiating view.
+      if(params.get('error')==='access_denied'&&params.getAll('error').length===1&&
+          params.getAll('error_description').length<=1&&
+          (!params.has('error_description')||params.get('error_description')==='The user declined.')&&
+          !['code','access_token','id_token'].some(key=>params.has(key))){
+        throw Object.assign(new Error('Authorization canceled.'),{error:'access_denied',canceled:true});
+      }
+      if(params.has('error')||params.getAll('code').length!==1||!params.get('code')){
         throw new Error('Invalid or expired X-Center ID authorization response.');
       }
       const tokens=await request('/token',{signal,body:{grant_type:'authorization_code',client_id:clientId,

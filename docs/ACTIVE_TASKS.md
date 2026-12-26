@@ -57,3 +57,7 @@ AUTHN-367 · Implemented on testing. The delegated collection response optionall
 ### 26 December 2026 · Provider 1.15.0 source release
 
 SDK-015 / AUTHN-341 · In Progress. Reconcile source versions and versioned client references with the changes since `9b7af00`. Local Node 24 and Chrome on macOS passed all 25 cases including three browser exercises with the dependency versions from the lockfile. The SDK [beta review](https://github.com/Xarber/xcenter-id-sdk/pull/1) requires a passing platform matrix and the matching 1.15.0 issuer. Verify the served API and guides before promoting reviewed source to beta and main. No new package registry or mobile distribution is involved. Real mobile sign-in and calendar-account round trips require installed client access.
+
+### 26 December 2026 · Return from app authorization
+
+AUTHN-371 · Implemented on testing. The public browser client distinguishes a verified denial from a broken callback. Expo returns null, and the managed account entry and standalone button offer an optional onCancel. See [the return contract](CONFIGURATION.md#canceling-sign-in). All 23 Node tests passed with the installed openid-client 6.9.0 in an isolated copy. The affected Expo entry points passed strict TypeScript against the dashboard dependencies. Physical authentication sheets and published app integrations remain unverified.

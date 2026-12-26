@@ -41,6 +41,12 @@ await service.records.put('notes', 'first', {data:{title:'First note'},public:fa
 
 Store the returned transaction with the product session, redirect the user to its URL, then consume the transaction once with `auth.complete(callback, transaction)`. Verified native clients can use the existing backend handoff on devices without a supported callback.
 
+### Canceling sign-in
+
+Handle cancellation in the original app. Validate the callback against the pending attempt, including its state and issuer. On a user denial, clear that attempt, dismiss the sign-in sheet or replace the callback page with the saved app screen. Use an app-owned route stored before sign-in. Never follow a return URL from the callback. Keep existing sessions and grants, skip token exchange and do not restart authorization automatically.
+
+In the updated source, the public JavaScript client rejects `complete()` with `error === 'access_denied'` and `canceled === true` for a validated cancellation. Handle malformed responses and permission policy failures separately. Expo’s `authorizeNative()` and `createExpoOAuth().signIn()` return `null` on cancellation. `RegisteredAppSignIn` and the built-in `AccountOverview` sign-in adapter accept an optional `onCancel()` for clearing pending UI. They skip `onAuthorized()` on that path.
+
 | Backend | Source package | Initialization |
 | --- | --- | --- |
 | Node.js 22+ | `packages/server` | `createXCenterOIDC(options)`, `createServiceClient(options)` |
