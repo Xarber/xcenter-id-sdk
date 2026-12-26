@@ -43,3 +43,17 @@ The [SDK quality run](https://github.com/Xarber/xcenter-id-sdk/actions/runs/4564
 Strict Expo and JavaScript declarations, installed Node source packages, and locally signed Swift and Kotlin callback and refresh fixtures passed. CI verified the UADS manifest. Physical-device browser return and live authenticated native API writes remain open under SDK-007. The source release uses the existing production issuer. Live discovery and cross-origin token preflight passed, and the provider requires no rollout for the SDK changes.
 
 - **SDK-ACCOUNT-RECOVERY — Implemented.** Detect and display recoverable provider email restrictions in Account Overview. Keep the existing host session, recheck status on foreground, and document the recoverable error for all SDKs. Nineteen Node.js tests passed, including the Chrome Account Overview warning and recovery. The local Swift toolchain could parse the changed files, but its SwiftUI macro plugin was unavailable for a full build. Remote Swift, Android and Flutter checks remain pending.
+
+### 23 December 2026 · Permission parity with the provider
+
+AUTHN-362 · Implemented on testing. The sign-in clients now recognize all 12 library-management scopes and the 4 Calendar and Contacts scopes alongside the 5 existing tracked item scopes. The Node and Expo clients use the browser client's list. Incoming and outgoing item access is managed in Permissions. SDK methods are unchanged. Dependency-free source comparison covers Swift, Kotlin and Dart alongside the JavaScript declarations. The 23 SDK tests passed with installed Node 24, Chrome, Playwright and OpenID Client. Swift syntax passed. No device OAuth result or package publication is implied.
+
+AUTHN-363 · 23 December 2026. Documented the complete DAV document contract including contact labels, photos, extended event metadata and custom fields. Raw resource operations stay compatible across SDKs. The JavaScript replacement regression test and all 24 SDK tests passed. Real iOS contact and calendar synchronization remains unverified.
+
+### 26 December 2026 · Reminders in Calendar
+
+AUTHN-367 · Implemented on testing. The delegated collection response optionally advertises VEVENT, VTODO or VCARD. Use the existing raw document SDK methods in every language and require a separate grant for tasks. The [guide](DAV.md#reminders), TypeScript declaration and integration instructions include the new field. All 22 non-browser Node data, mail, OAuth and URL tests passed in a disposable copy using existing OpenID Client 6.9.0. The provider's synthetic Foundation client also exchanged VTODO resources with its dashboard. Real iPhone task round trips require the provider update.
+
+### 26 December 2026 · Provider 1.15.0 source release
+
+SDK-015 / AUTHN-341 · In Progress. Reconcile source versions and versioned client references with the changes since `9b7af00`. Local Node 24 and Chrome on macOS passed all 25 cases including three browser exercises with the dependency versions from the lockfile. The SDK [beta review](https://github.com/Xarber/xcenter-id-sdk/pull/1) requires a passing platform matrix and the matching 1.15.0 issuer. Verify the served API and guides before promoting reviewed source to beta and main. No new package registry or mobile distribution is involved. Real mobile sign-in and calendar-account round trips require installed client access.

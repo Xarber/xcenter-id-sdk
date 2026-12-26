@@ -74,3 +74,21 @@ The developer can limit backups to approved collection names or exact `collectio
 Production app data uses server-managed encryption. The protected-storage compatibility setting is a declaration. Production ADP and third-party protected-storage APIs are unavailable. Keep using standard records and files and follow [Encryption and ADP](https://id.xcenter.it/docs/encryption) for pilot status.
 
 Record list and get results include a lowercase SHA-256 `sha256` for the stored UTF-8 JSON payload. Use IDs for lookup, revisions for concurrency, and hashes for content comparison. Files hash bytes, and backups hash captured manifests. Keep integrations on the supported OAuth and app data surfaces. Mail uses separate credentialed IMAP/SMTP, and global storage defaults require an administrator dashboard session.
+
+## Offline and library integration
+
+Use authorized SDK downloads for app previews. Dashboard thumbnails are first-party only. A user importing an archive through account Files or Finder gets a library named after the uploaded file without its final `.library` suffix. Ignore legacy embedded library names. Uploading bytes into an app container does not invoke that owner import flow.
+
+Use the SDK's authorized file listing and metadata methods. Read `favorite === true` for library stars and refresh it even when the content hash is unchanged. Older servers and incoming shares can omit this field. Do not infer access from cached metadata. Standalone previews have no favorite action.
+
+Scope offline reads and queued uploads to the issuer and signed-in subject. Show cached content with refresh feedback, revalidate access and destination before uploading, and stop on expiry, revocation or account change. Never persist secure-folder content, thumbnails or listings. The `offline_access` grant renews sessions and does not grant file access.
+
+Calendar and Contacts in the sidebar are first-party views. Request only the needed `calendars_read`, `calendars_write`, `contacts_read` or `contacts_write` scopes and verify collection grants with the user DAV client. Never collect the shared Internet Account password.
+
+Use `user.dav.collections()` or `listDavCollections()` to identify allowed collections by `component`. Calendar events (`VEVENT`) and reminders (`VTODO`) use separate collection IDs and grants with the same calendar scopes. Read or write only the selected collection. If `component` is missing, never assume task support. An event’s `VALARM` controls its alert. Use `VTODO` for a checkable task. Keep task UIDs, alarms, time zones, recurrence details, extended fields and the current ETag when editing a complete `.ics` document.
+
+Preserve full vCard and iCalendar text during SDK edits, including grouped X-ABLabel fields, inline photos, custom properties, time zones, recurrence exceptions and alarms. Use the current strong ETag and reconcile conflicts. Never replace a contact from a compact list summary or load remote photo URLs automatically. See [extended DAV data](https://github.com/Xarber/xcenter-id-sdk/blob/testing/docs/DAV.md#extended-contacts-and-calendar-events).
+
+## Tracked items
+
+Use the signed-in user client and request only the necessary scopes. Use `tracked_own` for creation and own updates. For another app, request `tracked_read` and additionally `tracked_write` for updates. Direct the user to **Permissions → receiving app → Data this app can access**. Under the source, enable **Read tracked items** and confirm **Update tracked items** only for writes. The same grant appears in **Data shared from this app** on the source. Reading includes location and history. Revoking source reading also revokes writing. Never recreate these switches in the client or call the private dashboard endpoints. A broader account-wide grant remains independent. Reserve `tracked_read_all` and `tracked_write_all` for explicit account-wide use cases. Keep location private. Send the item ID and current revision on updates. On conflict refresh and reconcile. Never silently create a replacement.

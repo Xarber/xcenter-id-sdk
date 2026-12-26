@@ -1,5 +1,17 @@
 # Changelog
 
+## X-Center ID 1.15.0 compatibility · 26 December 2026
+
+**Source packages** · Client and Node.js 0.9.0, Web 0.10.0, Expo 0.11.0, Dart server and Kotlin server 0.3.0, Flutter 0.5.0. Use the same reviewed Git revision for Swift and Android.
+
+- Work with [app folders and libraries](docs/APP_CONTAINER_FILES.md), including individually writable files and grants for a folder or the root. Preserve the visibility and editing restrictions returned by the provider.
+- Request [tracked items](docs/TRACKED_ITEMS.md) and history using separate own-app, selected source and account-wide grants.
+
+- Identify task, event and contact collections by the optional DAV `component` field. [Use a shared reminders list](docs/DAV.md#reminders).
+- Request library, calendar and contact scopes with the same sign-in clients used for tracked items. See [permission selection](docs/CONFIGURATION.md#choose-permissions).
+- Select tracked item sources and updates under Permissions in X-Center ID. Existing approvals remain valid.
+- See [extended contact and event data](docs/DAV.md#extended-contacts-and-calendar-events) for labelled methods, photo handling and reminder round trips.
+
 ## Account connection recovery
 
 - Account Overview shows an email eligibility warning and opens the registered sign-in flow for reauthorization.

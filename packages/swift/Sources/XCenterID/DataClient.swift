@@ -108,6 +108,16 @@ public struct XCenterDataClient {
 
     public func avatar() async throws -> Data { try await request(["v1","profile","avatar"]) }
     public func friends() async throws -> Data { try await request(["v1","profile","friends"]) }
+    public func trackedItems() async throws -> Data { try await request(["v1","tracked-items"]) }
+    public func trackedHistory(_ id:String, before:Int? = nil) async throws -> Data {
+        try await request(["v1","tracked-items"],queryItems:[URLQueryItem(name:"id",value:id)] + (before.map { [URLQueryItem(name:"before",value:String($0))] } ?? []))
+    }
+    public func saveTrackedItem(_ data:[String:Any], id:String? = nil, revision:Int? = nil) async throws -> Data {
+        var input:[String:Any] = ["action":"save","data":data]
+        input["id"] = id
+        input["revision"] = revision
+        return try await request(["v1","tracked-items"],method:"POST",body:JSONSerialization.data(withJSONObject:input))
+    }
     public func publicProfile(_ username: String) async throws -> Data {
         try await request(["public","profiles",try validUsername(username)], authenticated: false)
     }
@@ -180,9 +190,51 @@ public struct XCenterDataClient {
         try await request(Array(try appFilePath().dropLast())+["backups",id,"restore"],method:"POST",body:Data("{}".utf8))
     }
 
-    public func listAppFiles(cursor:String? = nil) async throws -> Data {
-        try await request(appFilePath(),query:cursor.map { URLQueryItem(name:"cursor",value:$0) })
+    public func listAppFiles(cursor: String? = nil, folder: String? = nil) async throws -> Data {
+        guard !service || folder == nil else { throw URLError(.userAuthenticationRequired) }
+        let query = [
+            cursor.map { URLQueryItem(name: "cursor", value: $0) },
+            folder.map { URLQueryItem(name: "folder", value: $0) }
+        ].compactMap { $0 }
+        return try await request(appFilePath(), queryItems: query)
     }
+
+    public func getAppRootAccess() async throws -> Data {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        return try await request(appFilePath(["access"]))
+    }
+
+    public func setAppRootAccess(rootWritable: Bool) async throws -> Data {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        return try await request(appFilePath(["access"]), method: "PUT",
+                                 body: JSONEncoder().encode(["rootWritable": rootWritable]))
+    }
+
+    public func createAppFolder(name: String, parent: String? = nil, kind: String? = nil,
+                                browseable: Bool? = nil, editable: Bool? = nil,
+                                writable: Bool? = nil) async throws -> Data {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        var body: [String: Any] = ["name": name]
+        if let parent { body["folder"] = parent }
+        if let kind { body["kind"] = kind }
+        if let browseable { body["browseable"] = browseable }
+        if let editable { body["editable"] = editable }
+        if let writable { body["writable"] = writable }
+        return try await request(appFilePath(["folders"]), method: "POST",
+                                 body: JSONSerialization.data(withJSONObject: body))
+    }
+
+    public func updateAppFolder(_ id: String, patch: Data) async throws -> Data {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        return try await request(appFilePath(["folders", id]), method: "PATCH", body: patch)
+    }
+
+    public func deleteAppFolder(_ id: String, recursive: Bool = false) async throws -> Data {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        let query = recursive ? URLQueryItem(name: "recursive", value: "1") : nil
+        return try await request(appFilePath(["folders", id]), method: "DELETE", query: query)
+    }
+
     public func getAppFile(_ id: String) async throws -> Data {
         try await request(appFilePath([id]),query:URLQueryItem(name:"metadata",value:"1"))
     }
@@ -195,14 +247,18 @@ public struct XCenterDataClient {
     public func setAppFileBrowseable(_ id:String,browseable:Bool) async throws -> Data {
         try await setAppFileVisibility(id,browseable:browseable)
     }
-    public func setAppFileVisibility(_ id:String,browseable:Bool,editable:Bool? = nil) async throws -> Data {
+    public func setAppFileVisibility(_ id:String,browseable:Bool,editable:Bool? = nil,writable:Bool? = nil) async throws -> Data {
         guard !service else { throw URLError(.userAuthenticationRequired) }
         var body = ["browseable":browseable]
         if let editable { body["editable"] = editable }
+        if let writable { body["writable"] = writable }
         return try await request(appFilePath([id]),method:"PUT",body:JSONEncoder().encode(body))
     }
-    public func startAppUpload(name:String,size:Int64,browseable:Bool = false,editable:Bool = false) async throws -> Data {
-        let body:[String:Any] = ["name":name,"size":size,"browseable":browseable,"editable":editable]
+    public func startAppUpload(name:String,size:Int64,browseable:Bool = false,editable:Bool = false,folder:String? = nil,writable:Bool? = nil) async throws -> Data {
+        guard !service || folder == nil else { throw URLError(.userAuthenticationRequired) }
+        var body:[String:Any] = ["name":name,"size":size,"browseable":browseable,"editable":editable]
+        if let folder { body["folder"] = folder }
+        if let writable { body["writable"] = writable }
         return try await request(appFilePath(["uploads"]),method:"POST",body:JSONSerialization.data(withJSONObject:body))
     }
     public func appUploadStatus(_ id:String) async throws -> Data {
@@ -320,9 +376,50 @@ public struct XCenterDataClient {
         return value
     }
 
+
+    private func davPath(_ collection: String? = nil, _ name: String? = nil) throws -> [String] {
+        guard !service else { throw URLError(.userAuthenticationRequired) }
+        let base = ["v1", "dav", "collections"]
+        guard let collection else { return base }
+        guard UUID(uuidString: collection) != nil else { throw URLError(.badURL) }
+        return base + [collection, "resources"] + (name.map { [$0] } ?? [])
+    }
+
+    public func listDavCollections() async throws -> Data {
+        try await request(davPath())
+    }
+
+    public func listDavResources(collection: String) async throws -> Data {
+        try await request(davPath(collection))
+    }
+
+    public func getDavResource(collection: String, name: String) async throws -> Data {
+        try await request(davPath(collection, name))
+    }
+
+    public func createDavResource(collection: String, name: String, content: String) async throws -> Data {
+        try await request(davPath(collection, name), method: "PUT", body: JSONEncoder().encode(["content": content]), davCreate: true)
+    }
+
+    public func replaceDavResource(collection: String, name: String, content: String, etag: String) async throws -> Data {
+        try await request(davPath(collection, name), method: "PUT", body: JSONEncoder().encode(["content": content]), davMatch: etag)
+    }
+
+    public func deleteDavResource(collection: String, name: String, etag: String) async throws -> Data {
+        try await request(davPath(collection, name), method: "DELETE", davMatch: etag)
+    }
+
     private func request(_ parts: [String], method: String = "GET", body: Data? = nil, revision: Int? = nil,
-                         authenticated: Bool = true, query: URLQueryItem? = nil, queryItems: [URLQueryItem] = [], peerProof: String? = nil) async throws -> Data {
-        guard parts.allSatisfy({ $0 != "." && $0 != ".." && $0.range(of:"^[A-Za-z0-9._-]{1,120}$",options:.regularExpression) != nil }),
+                         authenticated: Bool = true, query: URLQueryItem? = nil, queryItems: [URLQueryItem] = [], peerProof: String? = nil, davMatch: String? = nil, davCreate: Bool = false) async throws -> Data {
+        let dav = parts.starts(with: ["v1", "dav", "collections"])
+        let pathSegments = dav && parts.count == 6 ? Array(parts.dropLast()) : parts
+        if dav && parts.count == 6 {
+            guard parts[5].count <= 160,
+                  parts[5].range(of: #"^[\p{L}\p{N} _.-]+\.(ics|vcf)$"#, options: [.regularExpression, .caseInsensitive]) != nil else {
+                throw URLError(.badURL)
+            }
+        }
+        guard pathSegments.allSatisfy({ $0 != "." && $0 != ".." && $0.range(of:"^[A-Za-z0-9._-]{1,120}$",options:.regularExpression) != nil }),
               revision.map({$0 >= 0}) ?? true else { throw URLError(.badURL) }
         var url = URLComponents(url:Self.issuer,resolvingAgainstBaseURL:false)!
         url.path = "/" + parts.joined(separator:"/")
@@ -344,6 +441,16 @@ public struct XCenterDataClient {
             request.setValue(peerProof,forHTTPHeaderField:"X-XCenter-Peer-Proof")
         }
         if let revision { request.setValue("\"\(revision)\"",forHTTPHeaderField:"If-Match") }
+        if let davMatch {
+            guard dav, !davCreate, davMatch.range(of: #"^"[!#-~]{0,180}"$"#, options: .regularExpression) != nil else {
+                throw URLError(.badURL)
+            }
+            request.setValue(davMatch, forHTTPHeaderField: "If-Match")
+        }
+        if davCreate {
+            guard dav else { throw URLError(.badURL) }
+            request.setValue("*", forHTTPHeaderField: "If-None-Match")
+        }
         if let body {
             request.httpBody = body
             request.setValue("application/json",forHTTPHeaderField:"Content-Type")

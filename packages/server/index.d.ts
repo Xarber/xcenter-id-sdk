@@ -9,8 +9,7 @@ export interface ServerConfigOptions {
 }
 export function loadXCenterConfig(options?:ServerConfigOptions):ServerConfigOptions & {clientId:string;scopes:Scope[]};
 export const issuer: 'https://id.xcenter.it';
-export type Scope = 'openid' | 'profile' | 'email' | 'age_range' | 'app_data' | 'friends' | 'offline_access' |
-  'files_read' | 'files_write' | 'shared_files_read' | 'account_overview' | 'account_manage';
+export type Scope = (typeof import('@xcenter-id/client').scopes)[number];
 export interface LoginTransaction {state:string;nonce:string;verifier:string;expiresAt:number}
 export interface DeviceTransaction {nonce:string;expiresAt:number;response:{device_code:string;expires_in:number;interval?:number}}
 export interface Tokens {
@@ -37,3 +36,5 @@ export function createSavedPlacesClient(options:{getAccessToken:()=>string|Promi
   update(id:string,body:SavedPlaceWrite,options:RevisionOptions):Promise<SavedPlace>;
   delete(id:string,options?:Options):Promise<{deleted:true}>;
 };
+
+export function mailClientOptions(credentials:{username:string;password:string}):{imap:{host:string;port:993;secure:true;auth:{user:string;pass:string}};smtp:{host:string;port:465;secure:true;auth:{user:string;pass:string}}};
