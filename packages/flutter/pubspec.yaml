@@ -1,6 +1,6 @@
 name: xcenter_id
 description: Account overview and secure browser sign-in for X-Center ID relying parties.
-version: 0.6.0
+version: 0.7.0
 publish_to: none
 environment:
   sdk: '>=3.13.0 <4.0.0'
@@ -14,6 +14,16 @@ dependencies:
   material_ui: ^1.11.1
   flutter_web_auth_2: ^5.1.0
   url_launcher: ^6.3.1
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: it.xcenter.id.hints
+        pluginClass: XCenterHintsPlugin
+      ios:
+        pluginClass: XCenterHintsPlugin
+      macos:
+        pluginClass: XCenterHintsPlugin
 dev_dependencies:
   flutter_test:
     sdk: flutter

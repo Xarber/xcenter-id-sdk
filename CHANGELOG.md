@@ -1,5 +1,12 @@
 # Changelog
 
+## Account Overview · 28 December 2026
+
+Client and Node 0.11.0, Web 0.12.0, Expo 0.13.0, Flutter 0.7.0, Kotlin and Dart server 0.5.0. Use the same source revision for Swift and Android.
+
+- [Shared sign-in](docs/SIGN_IN_GROUPS.md) can suggest an account before sign-in. **Link app** opens first-time permission review. **Use this account** restores an eligible existing link without navigation. **Switch account** opens the account chooser.
+- Connect the same-origin POST handler on web or configure the protected native hint store. A failed resume waits for a separate review tap.
+
 ## X-Center ID 1.17.0 compatibility · 28 December 2026
 
 Client and Node 0.10.0, Web 0.11.0, Expo 0.12.0, Flutter 0.6.0, Kotlin and Dart server 0.4.0.

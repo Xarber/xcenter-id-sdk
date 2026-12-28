@@ -69,13 +69,17 @@ class XCenterOAuth internal constructor(
 
     val issuerSignOutUrl: URI get() = URI.create("$ISSUER/session/end")
 
-    fun begin(scopes:Collection<String> = emptyList(), promptConsent:Boolean=false):Login {
+    fun begin(scopes:Collection<String> = emptyList(), promptConsent:Boolean=false,
+              accountChoice:String?=null, requestAccountHint:Boolean=false):Login {
         val transaction=Transaction(random(),random(),random(),now()+600)
         val challenge=base64.encode(MessageDigest.getInstance("SHA-256").digest(transaction.verifier.encodeToByteArray()))
         val values=mutableMapOf("client_id" to clientId,"redirect_uri" to callback.toASCIIString(),"response_type" to "code",
             "scope" to scope(scopes),"state" to transaction.state,"nonce" to transaction.nonce,
             "code_challenge" to challenge,"code_challenge_method" to "S256")
         if(promptConsent || "offline_access" in scopes) values["prompt"]="consent"
+        if (requestAccountHint) values["xid_preview"]="1"
+        if (accountChoice != null && (accountChoice == "switch" || !promptConsent && accountChoice.matches(Regex("[a-zA-Z0-9_-]{43}"))))
+            values["xid_choice"]=accountChoice
         return Login(URI.create("$ISSUER/auth?"+form(values)), transaction)
     }
 

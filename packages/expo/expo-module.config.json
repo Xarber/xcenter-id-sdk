@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {"modules": ["XCenterAccountHintsModule"]},
+  "android": {"modules": ["it.xcenter.id.hints.XCenterAccountHintsModule"]}
+}

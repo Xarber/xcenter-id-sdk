@@ -13,12 +13,15 @@ export type Scope = (typeof import('@xcenter-id/client').scopes)[number];
 export interface LoginTransaction {state:string;nonce:string;verifier:string;expiresAt:number}
 export interface DeviceTransaction {nonce:string;expiresAt:number;response:{device_code:string;expires_in:number;interval?:number}}
 export interface Tokens {
+  xcenter_account_hint?:string;
+  xcenter_device_binding?:string;
   access_token:string;id_token?:string;refresh_token?:string;expires_in?:number;scope?:string;token_type:string;
 }
 export function redirectURL(value:string|URL):URL;
 export function validateCallback(value:string|URL, redirect:URL):URL;
 export function createXCenterOIDC(options?:ServerConfigOptions):Promise<{
-  begin():Promise<{url:URL;transaction:LoginTransaction}>;
+  begin(options?:import('@xcenter-id/client').SharedSignInOptions):Promise<{url:URL;transaction:LoginTransaction}>;
+  useAccount(selection:import('@xcenter-id/client').AccountSelection,options?:Options):Promise<{tokens:Tokens;identity:UserInfo}>;
   complete(callback:string|URL,transaction:LoginTransaction):Promise<{tokens:Tokens;identity:UserInfo}>;
   beginDevice():Promise<{userCode:string;verificationUrl:string;transaction:DeviceTransaction}>;
   completeDevice(transaction:DeviceTransaction,options?:Options):Promise<{tokens:Tokens;identity:UserInfo}>;

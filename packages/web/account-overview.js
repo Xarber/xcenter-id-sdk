@@ -1,4 +1,4 @@
-import { issuer, manageAppURL, safePhotoURL, signInURL } from './urls.js';
+import { issuer, mountSuggestion, manageAppURL, safePhotoURL, signInURL } from './urls.js';
 
 const css = `
   :host{display:block;color-scheme:light dark;--xc-ink:#141b2e;--xc-muted:#526078;--xc-panel:#fff;--xc-hero:#e9f0ff;--xc-line:#dee4ee;--xc-accent:#214fbe;--xc-danger:#a42635;font:inherit;color:var(--xc-ink)}
@@ -17,6 +17,8 @@ const css = `
   a,button{box-sizing:border-box;display:inline-flex;align-items:center;min-height:44px;width:fit-content;max-width:100%;padding:8px 12px;font:inherit;font-weight:650;border:1px solid var(--xc-line);border-radius:10px;color:var(--xc-accent);background:var(--xc-panel);text-decoration:none;cursor:pointer}
   a:active,button:active{opacity:.7}button:disabled{opacity:.6;cursor:default}.danger{color:var(--xc-danger)}
   label{justify-content:space-between;border-top:1px solid var(--xc-line);padding-block:9px}
+  .welcome{display:grid;gap:12px}.welcome[hidden],iframe[hidden],p:empty{display:none}
+  iframe{width:100%;border:0;display:block;min-width:0;color-scheme:light dark}
   input{min-width:24px;min-height:24px;accent-color:var(--xc-accent)}
 `;
 
@@ -29,6 +31,7 @@ function node(tag, text, className) {
 
 export class AccountOverview extends HTMLElement {
   #profile = null;
+  #signIn;
   #options = [];
   #busy = false;
   #error = '';
@@ -38,8 +41,10 @@ export class AccountOverview extends HTMLElement {
   #checkConnection;
   #timer;
   #checking = false;
+  #removeSuggestion;
+  #needsReview = false;
 
-  static observedAttributes = ['client-id', 'start-path', 'style-nonce'];
+  static observedAttributes = ['client-id', 'start-path', 'style-nonce', 'disable-shared-sign-in'];
 
   constructor() {
     super();
@@ -55,10 +60,18 @@ export class AccountOverview extends HTMLElement {
   disconnectedCallback() {
     window.removeEventListener('focus',this.#refresh);
     clearInterval(this.#timer);
+    this.#removeSuggestion?.();
   }
-  attributeChangedCallback() { this.#render(); }
+  attributeChangedCallback(name,previous,next) {
+    if(name==='client-id'&&previous!==next){this.#error='';this.#needsReview=false;}
+    this.#render();
+  }
+
+  set signIn(value) { this.#signIn=value;this.#render(); }
+  get signIn() { return this.#signIn; }
 
   set profile(value) {
+    this.#needsReview=false;
     if (!value) this.#details = false;
     const changed=this.#profile?.username!==value?.username;
     if(changed)this.#accountIssue=null;
@@ -108,11 +121,13 @@ export class AccountOverview extends HTMLElement {
     if (this.#busy) return;
     this.#busy = true;
     this.#error = '';
+    this.setAttribute('aria-busy','true');
     for (const button of this.shadowRoot.querySelectorAll('button')) button.disabled = true;
     try { await operation(); }
     catch { this.#error = message; }
     finally {
       this.#busy = false;
+      this.removeAttribute('aria-busy');
       this.#render();
     }
   }
@@ -162,7 +177,43 @@ export class AccountOverview extends HTMLElement {
     return warning;
   }
 
+  async #apply(selection,path) {
+    let profile;
+    const clientId=this.getAttribute('client-id');
+    try{
+      if(this.useAccount)profile=await this.useAccount(selection);
+      else if(path){
+        // No navigation. The host sets its own session cookie and returns
+        // only the display fields needed by its settings page.
+        const response=await fetch(signInURL(path,location.origin),{
+          method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
+          headers:{'Content-Type':'application/json','X-XCenter-Action':'use-account'},
+          body:JSON.stringify({selection}),
+        });
+        if(!response.ok||response.redirected)throw new Error();
+        profile=(await response.json()).profile;
+      }
+      if(this.getAttribute('client-id')!==clientId||this.getAttribute('start-path')!==path||!this.isConnected)return;
+      if(profile&&typeof profile.name==='string'&&typeof profile.username==='string'&&profile.username)this.profile=profile;
+      if(!this.#profile)throw new Error();
+      this.dispatchEvent(new CustomEvent('xcenter-account-applied',{bubbles:true,composed:true}));
+    }catch(error){
+      this.#needsReview=true;
+      throw error;
+    }
+  }
+
+  #suggestion(card,fallback,start) {
+    const clientId=this.getAttribute('client-id');
+    if(this.hasAttribute('disable-shared-sign-in')||this.#needsReview)return;
+    const frame=node('iframe');
+    frame.hidden=true;
+    card.append(frame);
+    this.#removeSuggestion=mountSuggestion(frame,clientId,visible=>{fallback.hidden=visible;},start,()=>!!this.#profile||this.#busy);
+  }
+
   #render() {
+    this.#removeSuggestion?.();
     if (!this.isConnected) return;
     const style = node('style', css);
     const nonce = this.getAttribute('style-nonce');
@@ -176,11 +227,19 @@ export class AccountOverview extends HTMLElement {
     card.append(brand);
     const profile = this.#profile;
     if (!profile) {
-      card.append(node('p', 'Sign in or create an account'));
+      const welcome = node('div', '', 'welcome');
+      welcome.append(node('p', this.#needsReview?'Confirm access with X-Center ID':'Sign in or create an account'));
+      card.append(welcome);
       const path = this.getAttribute('start-path');
-      if (this.signIn || path) card.append(this.#action('Continue with X-Center ID', () => this.#run(
-        () => this.signIn ? this.signIn() : location.assign(signInURL(path, location.origin)), 'Could not sign in.'
-      )));
+      if (this.signIn || path) {
+        const start=selection=>this.#run(
+          () => selection?.linked ? this.#apply(selection,path)
+            : this.signIn ? this.signIn(selection?.choice) : location.assign(signInURL(path,location.origin,selection?.choice)),
+          selection?.linked?'This connection needs your approval.':'Could not sign in.'
+        );
+        welcome.append(this.#action(this.#needsReview?'Review access':'Continue with X-Center ID',()=>start()));
+        this.#suggestion(card,welcome,start);
+      }
     } else {
       card.append(this.#identity(profile));
       if(this.#accountIssue)card.append(this.#warning());

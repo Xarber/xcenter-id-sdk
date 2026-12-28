@@ -1,4 +1,4 @@
-export function webSignInUrl(startPath: string, origin: string): string {
+export function webSignInUrl(startPath: string, origin: string, accountChoice?:string): string {
   if (!startPath.startsWith('/') || startPath.startsWith('//')) {
     throw new Error('Use a same-origin backend sign-in path.');
   }
@@ -6,6 +6,7 @@ export function webSignInUrl(startPath: string, origin: string): string {
   if (target.protocol!=='https:' || target.origin!==origin || target.hash) {
     throw new Error('Use a same-origin HTTPS backend sign-in path.');
   }
+  if(accountChoice&&(accountChoice==='switch'||/^[\w-]{43}$/.test(accountChoice)))target.searchParams.set('xid_choice',accountChoice);
   return target.href;
 }
 

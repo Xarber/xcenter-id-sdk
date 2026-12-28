@@ -67,11 +67,15 @@ class XCenterOAuth {
   }
   static int _now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-  ({Uri url, Map<String, Object> transaction}) begin({List<String> scopes = const [], bool promptConsent = false}) {
+  ({Uri url, Map<String, Object> transaction}) begin({List<String> scopes = const [], bool promptConsent = false,
+      String? accountChoice, bool requestAccountHint = false}) {
     final state = _random(), nonce = _random(), verifier = _random();
     final url = Uri.parse('$issuer/auth').replace(queryParameters: {
       'client_id':clientId,'redirect_uri':callback.toString(),'response_type':'code','scope':_scope([...defaultScopes,...scopes]),
       'state':state,'nonce':nonce,'code_challenge':_encode(sha256.convert(ascii.encode(verifier)).bytes),
+      if (requestAccountHint) 'xid_preview':'1',
+      if (accountChoice != null && (accountChoice == 'switch' || (!promptConsent && RegExp(r'^[a-zA-Z0-9_-]{43}$').hasMatch(accountChoice))))
+        'xid_choice':accountChoice,
       'code_challenge_method':'S256',if(promptConsent || defaultScopes.contains('offline_access') || scopes.contains('offline_access'))'prompt':'consent',
     });
     return (url:url, transaction:{'state':state,'nonce':nonce,'verifier':verifier,'expiresAt':_now()+600});
@@ -94,6 +98,29 @@ class XCenterOAuth {
       'redirect_uri':callback.toString(),'code_verifier':transaction['verifier'] as String,
     });
     return _identity(tokens, nonce:transaction['nonce'] as String);
+  }
+
+  /// Resume a previously approved link without opening the browser or following redirects.
+  Future<({Map<String,dynamic> tokens, Map<String,dynamic> identity})> useAccount({
+      required String choice,required String receipt,String? binding,List<String> scopes=const []}) async {
+    final proof=RegExp(r'^[A-Za-z0-9_-]{43}$');
+    if (!proof.hasMatch(choice) || !proof.hasMatch(receipt)) throw ArgumentError('Invalid account selection.');
+    final attempt=begin(scopes:scopes);
+    final fields=Map.of(attempt.url.queryParameters)..remove('prompt');
+    final request=http.Request('POST',Uri.parse('$issuer/account/sign-in-apply'))
+      ..followRedirects=false
+      ..headers['Content-Type']='application/json'
+      ..body=jsonEncode({...fields,'choice':choice,'receipt':receipt,if(binding!=null)'binding':binding});
+    final response=await _http.send(request).then(http.Response.fromStream).timeout(const Duration(seconds:15));
+    if (response.statusCode!=200) throw XCenterOAuthError(response.statusCode,'interaction_required');
+    final result=jsonDecode(response.body) as Map<String,dynamic>;
+    final code=result['code'];
+    if (result['iss']!=issuer || result['state']!=attempt.transaction['state'] ||
+        code is! String || !RegExp(r'^[A-Za-z0-9._~-]{12,512}$').hasMatch(code)) {
+      throw StateError('Invalid issuer response.');
+    }
+    final returned=callback.replace(queryParameters:{'state':attempt.transaction['state'] as String,'code':code});
+    return complete(returned,attempt.transaction);
   }
 
   Future<({Map<String,dynamic> tokens, Map<String,dynamic> identity})> refresh(String refreshToken,String subject) async {

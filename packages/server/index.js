@@ -1,7 +1,7 @@
 import {loadXCenterConfig} from './config.js';
 export {loadXCenterConfig} from './config.js';
 import * as oidc from 'openid-client';
-import {readConnectionStatus,scopes as permissionScopes} from '@xcenter-id/client';
+import {readConnectionStatus,sharedSignInParameters,applyAccountCode,scopes as permissionScopes} from '@xcenter-id/client';
 export {getAccountIssue,getSignInGroup} from '@xcenter-id/client';
 export * from './data.js';
 
@@ -54,8 +54,8 @@ export async function createXCenterOIDC(options) {
   oidc.enableNonRepudiationChecks(config);
   const requested = new Set(['openid', ...scopes]);
 
-  return {
-    async begin() {
+  const oauth={
+    async begin({accountChoice,requestAccountHint}={}) {
       const transaction = {
         state: oidc.randomState(),
         nonce: oidc.randomNonce(),
@@ -70,8 +70,15 @@ export async function createXCenterOIDC(options) {
         code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
         code_challenge_method: 'S256',
       };
+      if(!local)Object.assign(params,sharedSignInParameters({accountChoice,requestAccountHint,promptConsent}));
       if (promptConsent || requested.has('offline_access')) params.prompt = 'consent';
       return { url: oidc.buildAuthorizationUrl(config, params), transaction };
+    },
+    async useAccount(selection,{signal}={}){
+      if(promptConsent||local)throw Object.assign(new Error('Confirm access to continue.'),{error:'interaction_required'});
+      const {url,transaction}=await oauth.begin();
+      const result=await applyAccountCode(url,selection,{signal});
+      return oauth.complete(result,transaction);
     },
     async complete(callback, transaction) {
       if (!transaction || transaction.expiresAt < Date.now()) throw new Error('Sign-in transaction expired.');
@@ -124,6 +131,7 @@ export async function createXCenterOIDC(options) {
       return oidc.refreshTokenGrant(config, refreshToken);
     },
   };
+  return oauth;
 }
 
 export {createSessionTokenSource} from "./refresh.js";

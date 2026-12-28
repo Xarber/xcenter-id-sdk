@@ -292,6 +292,7 @@ export function createUserClient({clientId, getAccessToken, fetch} = {}) {
   };
 }
 
+export {accountSuggestion,saveAccountHint,sharedSignInParameters,applyAccountCode} from './shared-sign-in.js';
 export {createPublicOAuthClient, scopes} from "./oauth.js";
 
 export {loadPublicConfig, publicConfig} from "./config.js";

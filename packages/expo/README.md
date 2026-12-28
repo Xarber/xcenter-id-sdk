@@ -89,4 +89,4 @@ For web, pass `webSignIn={{ startPath: '/sign-in/xcenter' }}` for a same-origin 
 
 ## Shared sign-in
 
-Use the [normal browser flow](../../docs/SIGN_IN_GROUPS.md) for each participating client. Each client keeps its own session. The provider owns account selection and group settings.
+[Configure the native hint store](../../docs/SIGN_IN_GROUPS.md#expo-and-react-native) in every participating build. Account Overview can offer **Link app** before the first approval and **Use this account** to resume an unchanged link without navigation. Store the app’s session before returning the full profile from `onAuthorized`. Resume sync from `onAccountApplied`. For Expo Web, implement GET and POST on the same origin as the app. A failed direct exchange offers **Review access** without launching an automatic browser fallback.

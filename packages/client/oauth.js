@@ -1,3 +1,4 @@
+import {sharedSignInParameters,applyAccountCode} from './shared-sign-in.js';
 import {issuer, XCenterError} from './index.js';
 import {publicConfig} from './config.js';
 
@@ -82,8 +83,8 @@ export function createPublicOAuthClient({fetch:send=globalThis.fetch,crypto=glob
     return {tokens,identity:profile};
   }
 
-  return {
-    async begin({scopes:requested=defaults,promptConsent=false}={}) {
+  const oauth={
+    async begin({scopes:requested=defaults,promptConsent=false,accountChoice,requestAccountHint}={}) {
       if(requested.some(scope=>!scopes.includes(scope)))throw new TypeError('Unsupported permission scope.');
       const webCrypto=runtime();
       const random=()=>encode(webCrypto.getRandomValues(new Uint8Array(32)));
@@ -93,8 +94,14 @@ export function createPublicOAuthClient({fetch:send=globalThis.fetch,crypto=glob
       url.search=new URLSearchParams({client_id:clientId,redirect_uri:redirect.href,response_type:'code',
         scope:[...new Set(['openid',...requested])].join(' '),state:transaction.state,nonce:transaction.nonce,
         code_challenge:codeChallenge,code_challenge_method:'S256',
+        ...sharedSignInParameters({accountChoice,requestAccountHint,promptConsent}),
         ...(promptConsent||requested.includes('offline_access')?{prompt:'consent'}:{})}).toString();
       return {url,transaction};
+    },
+    async useAccount(selection,{scopes=defaults,binding,signal}={}){
+      const {url,transaction}=await oauth.begin({scopes});
+      const result=await applyAccountCode(url,selection,{fetch:send,binding,signal});
+      return oauth.complete(result,transaction,{signal});
     },
     async complete(value,transaction,{signal}={}) {
       const url=callback(value);
@@ -129,4 +136,5 @@ export function createPublicOAuthClient({fetch:send=globalThis.fetch,crypto=glob
     },
     issuerSignOutURL() { return new URL(issuer+'/session/end'); },
   };
+  return oauth;
 }

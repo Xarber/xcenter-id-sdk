@@ -2,6 +2,8 @@ package it.xcenter.id.server
 
 import it.xcenter.id.XCenterOAuth
 import it.xcenter.id.XCenterOAuthException
+import it.xcenter.id.XCenterAccountSelection
+import it.xcenter.id.useAccount
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
@@ -38,7 +40,10 @@ data class XCenterConfig(
 }
 
 class XCenterServerOAuth internal constructor(private val client:XCenterOAuth,private val scopes:Collection<String>) {
-    fun begin()=client.begin(scopes)
+    @JvmOverloads fun begin(accountChoice:String?=null,requestAccountHint:Boolean=false)=
+        client.begin(scopes,accountChoice=accountChoice,requestAccountHint=requestAccountHint)
+    /** Validate the application's own origin and CSRF proof before calling. */
+    fun useAccount(choice:String,receipt:String)=client.useAccount(XCenterAccountSelection.fromTap(choice,receipt),scopes)
     fun complete(callback:URI,transaction:XCenterOAuth.Transaction)=client.complete(callback,transaction)
     fun refresh(token:String,subject:String)=client.refresh(token,subject)
     fun beginDevice()=client.startDevice(scopes)

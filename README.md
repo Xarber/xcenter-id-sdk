@@ -2,7 +2,7 @@
 
 # X-Center ID SDK
 
-[Shared sign-in](docs/SIGN_IN_GROUPS.md) explains how to set up separate app groups, link each client and turn off suggestions.
+[Shared sign-in](docs/SIGN_IN_GROUPS.md) shows an eligible account in Account Overview before sign-in. Set up separate groups, use **Link app** for first consent and **Use this account** to resume in place.
 
 Add X-Center ID to your app's Settings. A single **AccountOverview** shows a sign-in banner or the signed-in profile in the same place. The account detail view opens the main dashboard, opens the linked app's permissions, signs out of the product, and gives the host app room for its own settings and sync controls.
 

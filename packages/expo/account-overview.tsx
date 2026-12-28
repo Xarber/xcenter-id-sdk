@@ -1,3 +1,6 @@
+import type {AccountSelection} from '@xcenter-id/client';
+import {deviceAccountStore,rememberAccount,rememberTokenHints,type DeviceAccountStore} from './device-account';
+import {useAccountSuggestion,WebsiteSuggestion} from './overview-suggestion';
 import type { AccountIssue, AccountSummary, ConnectionStatus, PublicProfileField, UserClient } from '@xcenter-id/client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Image, Linking, Platform, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View, useColorScheme, type ImageSourcePropType } from 'react-native';
@@ -31,7 +34,10 @@ export type AccountOverviewProps = {
   signIn?: RegisteredAppSignInProps;
   iosBackendSignIn?: IOSBackendSignIn;
   webSignIn?: {startPath:string};
-  onSignIn?: () => void | Promise<void>;
+  sharedSignIn?: DeviceAccountStore | false;
+  onSignIn?: (selection?:AccountSelection) => void | Promise<void>;
+  onUseAccount?: (selection:AccountSelection) => Promise<void|OverviewProfile>;
+  onAccountApplied?: () => void;
   onSignOut?: () => void | Promise<void>;
   syncOptions?: readonly OverviewSyncOption[];
   settings?: ReactNode;
@@ -56,12 +62,17 @@ function storageAmount(bytes:number){
   return (Math.round(value*10)/10)+' '+units[index];
 }
 
-export function AccountOverview({profile,clientId,signIn,iosBackendSignIn,webSignIn,onSignIn,onSignOut,syncOptions=[],settings,accountSummary,accountClient,accountIssue,checkConnection,onOpenSettings,onManageAccount}:AccountOverviewProps) {
+export function AccountOverview({profile:provided,clientId,signIn,iosBackendSignIn,webSignIn,onSignIn,onUseAccount,onAccountApplied,sharedSignIn,onSignOut,syncOptions=[],settings,accountSummary,accountClient,accountIssue,checkConnection,onOpenSettings,onManageAccount}:AccountOverviewProps) {
   const palette=useColorScheme()==='dark'?palettes.dark:palettes.light;
   const [pictureFailed,setPictureFailed]=useState<ImageSourcePropType>();
   const [error,setError]=useState('');
   const [details,setDetails]=useState(false);
   const [pending,setPending]=useState(false);
+  const [applied,setApplied]=useState<{clientId:string;profile:OverviewProfile}>();
+  const [review,setReview]=useState(false);
+  const target=signIn?.clientId??clientId;
+  const profile=provided??(applied&&applied.clientId===target?applied.profile:null);
+  useEffect(()=>{if(provided)setApplied(undefined);setReview(false);},[provided?.username,target]);
   const [checkedIssue,setCheckedIssue]=useState<AccountIssue>();
   const issue=accountIssue===undefined?checkedIssue:accountIssue;
   const username=profile?.username;
@@ -73,6 +84,9 @@ export function AccountOverview({profile,clientId,signIn,iosBackendSignIn,webSig
   const backend=Platform.OS==='ios'?iosBackendSignIn:undefined;
   const website=Platform.OS==='web'?webSignIn:undefined;
   const native=Platform.OS==='ios'||Platform.OS==='android'?signIn:undefined;
+  const sharing=sharedSignIn??native?.sharedSignIn??deviceAccountStore;
+  const store=sharing||undefined;
+  const suggestion=useAccountSuggestion(!profile&&!review&&(onSignIn||native||backend)?target:undefined,store);
   useEffect(()=>{
     setCheckedIssue(undefined);
     if(!username||!checking||accountIssue!==undefined)return;
@@ -94,25 +108,58 @@ export function AccountOverview({profile,clientId,signIn,iosBackendSignIn,webSig
   },[username,checking,accountIssue!==undefined]);
   useEffect(()=>{if(issue)setPictureFailed(undefined);},[issue]);
 
-  async function start(){
+  async function start(selection?:AccountSelection){
     if(signingIn.current)return;
     signingIn.current=true;
     setPending(true);setError('');
     try{
-      if(onSignIn)await onSignIn();
-      else if(website)window.location.assign(webSignInUrl(website.startPath,window.location.origin));
-      else if(backend)await authorizeIOSBackend(backend,url=>openAuthSessionAsync(url,null),dismissAuthSession);
-      else if(native){
-        const result=await authorizeNative({...native,issuer:'https://id.xcenter.it'});
-        if(result)await native.onAuthorized(result);
-        else await native.onCancel?.();
+      let appliedProfile:OverviewProfile|void=undefined;
+      if(selection?.linked&&onUseAccount)appliedProfile=await onUseAccount(selection);
+      else if(onSignIn){
+        if(selection?.linked)throw new Error('Review access.');
+        await onSignIn(selection);
+      }else if(website){
+        if(!selection?.linked)window.location.assign(webSignInUrl(website.startPath,window.location.origin,selection?.choice));
+        else{
+          const response=await fetch(webSignInUrl(website.startPath,window.location.origin),{
+            method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
+            headers:{'Content-Type':'application/json','X-XCenter-Action':'use-account'},body:JSON.stringify({selection}),
+          });
+          if(!response.ok||response.redirected)throw new Error('Review access.');
+          const {profile:result}=await response.json();
+          if(!result?.username||!result.name)throw new Error('Could not load this account.');
+          appliedProfile={name:result.name,username:result.username,verified:result.verified,administrator:result.administrator,
+            email:result.email,photo:result.picture?{uri:result.picture}:undefined};
+        }
+      }else if(backend){
+        if(selection?.linked){
+          if(!backend.useAccount)throw new Error('Review access.');
+          appliedProfile=await backend.useAccount(selection,new AbortController().signal);
+        }else{
+          const result=await authorizeIOSBackend(backend,url=>openAuthSessionAsync(url,null),dismissAuthSession,
+            {accountChoice:selection?.choice,requestAccountHint:!!store});
+          if(target)await rememberTokenHints(target,store,result);
+        }
+      }else if(native){
+        const binding=selection?.linked?await store?.readBinding(native.clientId)??undefined:undefined;
+        const result=await authorizeNative({...native,issuer:'https://id.xcenter.it',selection,binding,requestAccountHint:!!store});
+        if(!result){await native.onCancel?.();return;}
+        appliedProfile=await native.onAuthorized(result);
+        if(!selection?.linked)await rememberAccount(native.clientId,store,result);
       }
-    }catch(failure){setError(failure instanceof Error?failure.message:'Could not sign in.');}
-    finally{signingIn.current=false;setPending(false);}
+      if(appliedProfile&&target){
+        if(!appliedProfile.name||!appliedProfile.username)throw new Error('Could not load this account.');
+        setApplied({clientId:target,profile:appliedProfile});
+      }
+      if(selection?.linked)onAccountApplied?.();
+    }catch(failure){
+      if(selection?.linked){setReview(true);setError('Confirm access to continue.');}
+      else setError(failure instanceof Error?failure.message:'Could not sign in.');
+    }finally{signingIn.current=false;setPending(false);}
   }
   async function signOut(){
     setPending(true);setError('');
-    try{await onSignOut?.();setDetails(false);}
+    try{await onSignOut?.();setApplied(undefined);setDetails(false);}
     catch{setError('Could not sign out. Try again.');}
     finally{setPending(false);}
   }
@@ -141,12 +188,37 @@ export function AccountOverview({profile,clientId,signIn,iosBackendSignIn,webSig
     <Image source={require('./assets/xcenter-id-mark.png')} accessible={false} style={styles.mark}/>
     <Text style={[styles.actionLabel,{color:palette.accent}]}>X-Center ID</Text>
   </View>;
-  if(!profile)return <View style={[styles.hero,{backgroundColor:palette.hero}]}>
-    {brand}
-    <Text accessibilityRole="header" style={[styles.name,{color:palette.ink}]}>Sign in or create an account</Text>
-    {(onSignIn||native||backend||website)&&action(pending?'Opening sign-in…':'Continue with X-Center ID',()=>void start())}
-    {!!error&&<Text accessibilityRole="alert" style={{color:palette.ink}}>{error}</Text>}
-  </View>;
+  if(!profile){
+    const welcome=<>
+      <Text accessibilityRole="header" style={[styles.name,{color:palette.ink}]}>Sign in or create an account</Text>
+      {(onSignIn||native||backend||website)&&action(pending?'Signing in…':review?'Review access':'Continue with X-Center ID',()=>void start())}
+    </>;
+    const choiceButton=(label:string,item:AccountSelection,primary=false)=>
+      <Pressable accessibilityRole="button" disabled={pending} onPress={()=>void start(item)}
+        style={({pressed})=>[styles.choiceButton,{backgroundColor:primary?palette.accent:palette.panel,opacity:pressed?.75:1}]}>
+        <Text style={[styles.actionLabel,{textAlign:'center',color:primary?palette.panel:palette.accent}]}>{label}</Text>
+      </Pressable>;
+    return <View style={[styles.hero,{backgroundColor:palette.hero}]}>
+      {brand}
+      {suggestion?<View style={{gap:15}}>
+        <View style={styles.identity}>
+          <View accessible={false} style={[styles.avatarFallback,styles.choiceAvatar,{backgroundColor:palette.panel}]}>
+            <Text style={[styles.initial,{color:palette.accent}]}>{suggestion.username[0].toUpperCase()}</Text>
+          </View>
+          <View style={styles.identityText}>
+            <Text accessibilityRole="header" style={[styles.heading,{color:palette.ink}]}>Are you @{suggestion.username}?</Text>
+            <Text style={{color:palette.muted}}>{suggestion.group} · Shared sign-in</Text>
+          </View>
+        </View>
+        <View style={styles.choices}>
+          {choiceButton(pending?'Signing in…':suggestion.linked?'Use this account':'Link app',suggestion,true)}
+          {choiceButton('Switch account',{choice:'switch',linked:false})}
+        </View>
+      </View>:Platform.OS==='web'&&sharedSignIn!==false&&target&&(website||onSignIn)&&!review?
+        <WebsiteSuggestion clientId={target} start={item=>void start(item)} pending={pending}>{welcome}</WebsiteSuggestion>:welcome}
+      {!!error&&<Text accessibilityRole="alert" style={{color:palette.ink}}>{error}</Text>}
+    </View>;
+  }
   const warning=issue&&<View style={[styles.action,{alignItems:'flex-start',gap:6,backgroundColor:palette.panel,borderColor:palette.line}]}>
     <Text accessibilityRole="alert" style={[styles.actionLabel,{color:palette.ink}]}>Email required to continue</Text>
     <Text style={{color:palette.muted}}>Reauthorize X-Center ID to share an email address this app accepts.</Text>
@@ -248,6 +320,9 @@ function AccountVisibility({client,palette}:{client:Pick<UserClient,"account">;p
 
 const styles=StyleSheet.create({
   overview:{gap:20},
+  choiceAvatar:{width:50,height:50,borderRadius:25},
+  choices:{flexDirection:'row',flexWrap:'wrap',gap:8},
+  choiceButton:{flexBasis:142,flexGrow:1,minHeight:46,justifyContent:'center',borderRadius:13,paddingHorizontal:9,paddingVertical:10},
   sheet:{padding:20,gap:16},
   hero:{borderRadius:22,padding:18,gap:13},
   brand:{flexDirection:'row',alignItems:'center',gap:8},

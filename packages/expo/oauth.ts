@@ -1,8 +1,10 @@
-import {createPublicOAuthClient, publicConfig, issuer, type PublicConfigOptions} from '@xcenter-id/client';
+import {createPublicOAuthClient, publicConfig, issuer, type PublicConfigOptions,type AccountSelection} from '@xcenter-id/client';
 import forge from 'node-forge';
+import {deviceAccountStore,rememberTokenHints,type DeviceAccountStore} from './device-account';
 import {authorizeNative} from './authorize-native';
 
-export function createExpoOAuth(options:PublicConfigOptions & {fetch?:typeof fetch}) {
+export function createExpoOAuth(options:PublicConfigOptions & {fetch?:typeof fetch;sharedSignIn?:DeviceAccountStore|false}) {
+  const store=options.sharedSignIn===false?undefined:options.sharedSignIn??deviceAccountStore;
   const config=publicConfig(options);
   if(!config.redirectUri)throw new Error('Configure your registered HTTPS callback.');
   const redirectUri=config.redirectUri;
@@ -20,10 +22,13 @@ export function createExpoOAuth(options:PublicConfigOptions & {fetch?:typeof fet
     },
   });
   return {
-    async signIn({scopes=config.scopes,promptConsent=false}={}) {
-      const attempt=await authorizeNative({issuer,clientId:config.clientId,redirectUri,scopes,promptConsent});
+    async signIn({scopes=config.scopes,promptConsent=false,selection}:{scopes?:typeof config.scopes;promptConsent?:boolean;selection?:AccountSelection}={}) {
+      const binding=selection?.linked?await store?.readBinding(config.clientId)??undefined:undefined;
+      const attempt=await authorizeNative({issuer,clientId:config.clientId,redirectUri,scopes,promptConsent,selection,binding,requestAccountHint:!!store});
       if(!attempt)return null;
-      return oauth.complete(attempt.callbackUrl,attempt);
+      const result=await oauth.complete(attempt.callbackUrl,attempt);
+      await rememberTokenHints(config.clientId,store,result.tokens);
+      return result;
     },
     refresh:oauth.refresh,
     issuerSignOutURL:oauth.issuerSignOutURL,

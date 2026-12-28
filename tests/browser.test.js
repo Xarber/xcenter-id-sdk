@@ -72,7 +72,7 @@ test('plain browser client writes a record without framework code or cookies', {
   try {
     const page = await browser.newPage();
     await page.route(origin+'/',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>SDK fixture</title>'}));
-    for (const path of ['index.js','oauth.js','config.js','session.js']) {
+    for (const path of ['index.js','oauth.js','config.js','session.js','shared-sign-in.js']) {
       await page.route(origin+'/'+path,async route=>route.fulfill({
         contentType:'text/javascript',
         body:await readFile(new URL('../packages/client/'+path,import.meta.url)),
@@ -169,3 +169,78 @@ test('browser peers exchange media and a chunked file after accepting an invitat
     deepEqual(result,{matches:true,tracks:['audio','video'],bytes:40_000,closed:true,original:'open'});
   } finally {await browser.close();}
 });
+
+test('Account Overview links once, applies existing accounts in place and never opens a fallback without a tap',
+  {skip:!executablePath},async()=>{
+    const browser=await chromium.launch({executablePath,headless:true});
+    const site='https://maps.xcenter.it';
+    const issuer='https://id.xcenter.it';
+    try{
+      for(const scenario of ['linked','first','expired','switch']){
+        const page=await browser.newPage({viewport:{width:360,height:720}});
+        page.setDefaultTimeout(4500);
+        const requests=[];
+        const linked=scenario!=='first';
+        const choice='C'.repeat(43), receipt='R'.repeat(43);
+        await page.route('**/*',async route=>{
+          const request=route.request(), url=new URL(request.url());
+          if(url.origin===issuer&&url.pathname==='/account/sign-in-preview'){
+            assert.equal(url.searchParams.get('origin'),site);
+            assert.equal(url.searchParams.get('client_id'),'maps');
+            const selection={choice,linked,...(linked?{receipt}:{})};
+            return route.fulfill({contentType:'text/html',body:
+              '<button id=action>'+(linked?'Use this account':'Link app')+'</button><button id=switch>Switch account</button>'+
+              '<script>const tell=data=>parent.postMessage({type:"xid.overview",...data},"'+site+'");'+
+              'tell({action:"ready",height:123});document.getElementById("action").onclick=()=>tell({action:"use",...'+JSON.stringify(selection)+'});'+
+              'document.getElementById("switch").onclick=()=>tell({action:"switch"});</script>'});
+          }
+          if(url.origin!==site)return route.abort();
+          if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:
+            '<xcenter-account-overview client-id="maps" start-path="/start"></xcenter-account-overview>'+
+            '<script type=module src="/packages/web/account-overview.js"></script>'});
+          if(url.pathname==='/start'){
+            requests.push(request.method());
+            if(request.method()==='POST'){
+              assert.equal(request.headers()['x-xcenter-action'],'use-account');
+              assert.deepEqual(request.postDataJSON(),{selection:{linked:true,choice,receipt}});
+              return scenario==='expired'?route.fulfill({status:409,json:{error:'interaction_required'}}):
+                route.fulfill({json:{profile:{username:'alex',name:'Alex Rivera'}}});
+            }
+            return route.fulfill({contentType:'text/html',body:'Consent'});
+          }
+          const file=fixtures.get(url.pathname);
+          if(!file)return route.fulfill({status:404});
+          return route.fulfill({contentType:contentType[file.split('.').at(-1)],body:await readFile(new URL('../'+file,import.meta.url))});
+        });
+        await page.goto(site);
+        const frame=page.frameLocator('iframe');
+        const label=linked?'Use this account':'Link app';
+        await frame.getByRole('button',{name:label}).waitFor();
+        await page.evaluate(()=>{
+          window.applied=0;
+          window.addEventListener('xcenter-account-applied',()=>window.applied++);
+          window.postMessage({type:'xid.overview',action:'switch'},location.origin);
+        });
+        await frame.getByRole('button',{name:scenario==='switch'?'Switch account':label}).click();
+        if(scenario==='first'||scenario==='switch'){
+          await page.waitForURL(/start\?xid_choice=/);
+          assert.equal(new URL(page.url()).searchParams.get('xid_choice'),scenario==='first'?choice:'switch');
+          assert.deepEqual(requests,['GET']);
+        }else{
+          if(scenario==='expired'){
+            await page.getByRole('button',{name:'Review access'}).waitFor();
+            assert.equal(await page.evaluate(()=>window.applied),0);
+          }else{
+            await page.getByRole('heading',{name:'Alex Rivera'}).waitFor();
+            assert.equal(await page.evaluate(()=>window.applied),1);
+            await page.getByRole('button',{name:/Manage account/}).click();
+            await page.getByRole('dialog').getByRole('link',{name:'Manage app'}).waitFor();
+          }
+          assert.equal(page.url(),site+'/');
+          assert.equal(page.context().pages().length,1);
+          assert.deepEqual(requests,['POST']);
+        }
+        await page.close();
+      }
+    }finally{await browser.close();}
+  });

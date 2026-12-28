@@ -20,7 +20,8 @@ export type OverviewSyncOption = {
 export class AccountOverview extends HTMLElement {
   profile: OverviewProfile | null;
   syncOptions: readonly OverviewSyncOption[];
-  signIn?: () => void | Promise<void>;
+  signIn?: (accountChoice?:string) => void | Promise<void>;
+  useAccount?: (selection:import('@xcenter-id/client').AccountSelection) => Promise<OverviewProfile|void>;
   signOut?: () => void | Promise<void>;
   accountIssue: AccountIssue | null;
   set checkConnection(value: (()=>Promise<ConnectionStatus>) | undefined);

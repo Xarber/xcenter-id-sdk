@@ -173,12 +173,26 @@ export const scopes: readonly ['openid','profile','email','age_range','app_data'
   'manage_vector_libraries','manage_spreadsheet_libraries','manage_presentation_libraries','manage_model_libraries',
   'account_overview','account_manage'];
 export type PublicScope = (typeof scopes)[number];
+export interface AccountHintStore {
+  /** Device-only OS storage shared exclusively with this application's approved siblings. */
+  read():Promise<string|null>;
+  write(reference:string):Promise<void>;
+  clear():Promise<void>;
+}
+export type AccountSelection={choice:string;linked:boolean;receipt?:string};
+export type AccountSuggestion=AccountSelection & {username:string;group:string};
+export function applyAccountCode(authorization:URL|string,selection:AccountSelection,options?:{binding?:string;fetch?:typeof fetch;signal?:AbortSignal}):Promise<URL>;
+export type SharedSignInOptions={accountChoice?:string;requestAccountHint?:boolean};
+export function accountSuggestion(clientId:string,store:AccountHintStore,options?:{fetch?:typeof fetch;signal?:AbortSignal}):Promise<AccountSuggestion|null>;
+export function saveAccountHint(store:AccountHintStore,reference?:string):Promise<boolean>;
+export function sharedSignInParameters(options?:SharedSignInOptions & {promptConsent?:boolean}):{xid_preview?:string;xid_choice?:string};
 export interface OAuthTransaction {state:string;nonce:string;verifier:string;expiresAt:number}
-export interface PublicTokens {access_token:string;token_type:string;id_token?:string;refresh_token?:string;expires_in?:number;scope?:string}
+export interface PublicTokens {xcenter_device_binding?:string;xcenter_account_hint?:string;access_token:string;token_type:string;id_token?:string;refresh_token?:string;expires_in?:number;scope?:string}
 export function createPublicOAuthClient(options:PublicConfigOptions & {
   fetch?:typeof fetch;crypto?:Crypto;verifyRS256?:(jwt:string,key:JsonWebKey)=>boolean|Promise<boolean>;now?:()=>number;
 }):{
-  begin(options?:{scopes?:readonly PublicScope[];promptConsent?:boolean}):Promise<{url:URL;transaction:OAuthTransaction}>;
+  begin(options?:SharedSignInOptions & {scopes?:readonly PublicScope[];promptConsent?:boolean}):Promise<{url:URL;transaction:OAuthTransaction}>;
+  useAccount(selection:AccountSelection,options?:{scopes?:readonly PublicScope[];signal?:AbortSignal;binding?:string}):Promise<{tokens:PublicTokens;identity:UserInfo}>;
   complete(callback:string|URL,transaction:OAuthTransaction,options?:Options):Promise<{tokens:PublicTokens;identity:UserInfo}>;
   refresh(refreshToken:string,subject:string,options?:Options):Promise<{tokens:PublicTokens;identity:UserInfo}>;
   issuerSignOutURL():URL;
