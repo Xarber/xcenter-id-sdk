@@ -1,5 +1,11 @@
 # Changelog
 
+## X-Center ID 1.17.0 compatibility · 28 December 2026
+
+Client and Node 0.10.0, Web 0.11.0, Expo 0.12.0, Flutter 0.6.0, Kotlin and Dart server 0.4.0.
+
+- [Shared sign-in](docs/SIGN_IN_GROUPS.md) works through the existing provider browser. Display the optional group name with `getSignInGroup` across all adapters. No shared session storage or new permission is required.
+
 ## X-Center ID 1.15.0 compatibility · 26 December 2026
 
 **Source packages** · Client and Node.js 0.9.0, Web 0.10.0, Expo 0.11.0, Dart server and Kotlin server 0.3.0, Flutter 0.5.0. Use the same reviewed Git revision for Swift and Android.

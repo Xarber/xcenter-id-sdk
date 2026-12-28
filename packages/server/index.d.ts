@@ -1,5 +1,5 @@
 import type {ConnectionStatus, Options, RevisionOptions, UserInfo} from '@xcenter-id/client';
-export {getAccountIssue} from '@xcenter-id/client';
+export {getAccountIssue,getSignInGroup} from '@xcenter-id/client';
 export * from './data.js';
 export * from './refresh.js';
 

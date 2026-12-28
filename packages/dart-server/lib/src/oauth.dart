@@ -13,6 +13,14 @@ const supportedScopes = {'openid','profile','email','age_range','app_data','frie
   'manage_vector_libraries','manage_spreadsheet_libraries','manage_presentation_libraries','manage_model_libraries',
   'account_overview','account_manage'};
 
+/// Returns a display label from validated UserInfo. Never use it as an account key.
+String? getSignInGroup(Map<String, dynamic> identity) {
+  final name = identity['xcenter_sign_in_group'];
+  if (name is! String || name.length > 60 || name.trim().isEmpty ||
+      RegExp(r'[\p{Cc}\p{Cf}]', unicode: true).hasMatch(name)) return null;
+  return name.trim();
+}
+
 class XCenterOAuthError implements Exception {
   final int httpStatus;
   final String? code;

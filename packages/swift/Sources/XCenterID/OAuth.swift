@@ -2,6 +2,14 @@ import Foundation
 import CryptoKit
 import Security
 
+/// Display only. Pass the validated UserInfo dictionary, never a URL parameter.
+public func getSignInGroup(_ identity: [String: Any]) -> String? {
+    guard let name = identity["xcenter_sign_in_group"] as? String, name.utf16.count <= 60,
+          name.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+    let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    return label.isEmpty ? nil : label
+}
+
 public enum XCenterOAuthFailure: Error {
     case invalidConfiguration, invalidCallback, invalidToken, expired, unsupported
     case http(Int, String?)

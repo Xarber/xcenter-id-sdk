@@ -1,5 +1,11 @@
 export const issuer = 'https://id.xcenter.it';
 
+/** Read a display label from validated UserInfo. Never use it to identify or link accounts. */
+export function getSignInGroup(identity) {
+  const name=identity?.xcenter_sign_in_group;
+  return typeof name==='string'&&name.length<=60&&name.trim()&&!/[\p{Cc}\p{Cf}]/u.test(name)?name.trim():undefined;
+}
+
 export function getAccountIssue(error) {
   const reason=error?.error_description??error?.body?.error_description??
     (Array.isArray(error?.cause)?error.cause.find(item=>item?.scheme==='bearer')?.parameters?.error_description:undefined);

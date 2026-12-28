@@ -7,7 +7,7 @@ import 'data_client.dart';
 export 'browser_sign_in.dart';
 export 'data_client.dart';
 export 'oauth.dart';
-export "package:xcenter_id_server/xcenter_id_server.dart" show XCenterSessionTokens, XCenterSessionTokenSource;
+export "package:xcenter_id_server/xcenter_id_server.dart" show XCenterSessionTokens, XCenterSessionTokenSource, getSignInGroup;
 
 
 class OverviewProfile {

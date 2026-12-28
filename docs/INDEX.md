@@ -1,5 +1,7 @@
 # SDK documentation
 
+[Shared sign-in](SIGN_IN_GROUPS.md) explains how to set up separate app groups, link each client and turn off suggestions.
+
 [Tracked items](TRACKED_ITEMS.md) covers app permissions, updates, history, sharing and alerts.
 
 The packages provide account settings surfaces and secure sign-in integration for apps that delegate identity to X-Center ID. The provider and its account dashboard are maintained separately.

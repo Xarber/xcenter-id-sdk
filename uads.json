@@ -17,6 +17,7 @@
     "hosting": "GitHub source distribution. Applications connect to the X-Center ID HTTPS issuer."
   },
   "features": {
+    "issuerSignInGroups": "implemented",
     "accountOverview": "implemented",
     "registeredBrowserSignIn": "implemented",
     "proofBoundIOSPickupAdapter": "implemented",

@@ -13,6 +13,12 @@ import kotlin.io.encoding.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Display only. Pass validated UserInfo, never a callback parameter. */
+fun getSignInGroup(identity: JSONObject): String? =
+    (identity.opt("xcenter_sign_in_group") as? String)
+        ?.takeIf { it.length <= 60 && it.none { ch -> ch.isISOControl() || ch.category == CharCategory.FORMAT } }
+        ?.trim()?.takeIf { it.isNotEmpty() }
+
 class XCenterOAuthException(val status: Int, val code: String?, val description: String? = null) :
     java.io.IOException("X-Center ID OAuth request failed (HTTP $status).") {
     val emailReauthorizationRequired get() = description == "email_reauthorization_required"

@@ -22,7 +22,9 @@ export interface Records {
   delete(collection:string, id:string, options:RevisionOptions):Promise<{ok:true}>;
 }
 export type Profile = {username:string;givenName?:string;surname?:string;avatar?:string|null;verified?:boolean;admin?:boolean};
-export type UserInfo = {sub:string;name?:string;given_name?:string;family_name?:string;preferred_username?:string;picture?:string;email?:string;email_verified?:boolean;age_range?:'child'|'teen'|'adult'};
+/** Optional display name. It is not a permission, an account key or an indication of opt-in. */
+export function getSignInGroup(identity:UserInfo|null|undefined):string|undefined;
+export type UserInfo = {sub:string;xcenter_sign_in_group?:string;xcenter_verified?:boolean;xcenter_admin?:boolean;name?:string;given_name?:string;family_name?:string;preferred_username?:string;picture?:string;email?:string;email_verified?:boolean;age_range?:'child'|'teen'|'adult'};
 export type BackupSelection = {records:string[]|null;files:'none'|'all'|'browseable'|'editable'};
 export type AppBackup = {id:string;sha256:string;version:number;created:number;bytes:number;records:number;files:number;appCreated:boolean;requested:number|null;selection:BackupSelection};
 export type BackupPolicy = {version:number;restore:boolean;selection:BackupSelection};

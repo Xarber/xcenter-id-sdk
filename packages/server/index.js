@@ -2,7 +2,7 @@ import {loadXCenterConfig} from './config.js';
 export {loadXCenterConfig} from './config.js';
 import * as oidc from 'openid-client';
 import {readConnectionStatus,scopes as permissionScopes} from '@xcenter-id/client';
-export {getAccountIssue} from '@xcenter-id/client';
+export {getAccountIssue,getSignInGroup} from '@xcenter-id/client';
 export * from './data.js';
 
 export const issuer = 'https://id.xcenter.it';

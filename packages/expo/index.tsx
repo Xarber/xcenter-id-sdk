@@ -98,4 +98,5 @@ const styles = StyleSheet.create({
   button: { minHeight: 48, justifyContent: 'center', borderRadius: 12, paddingHorizontal: 14 },
 });
 
+export {getSignInGroup} from '@xcenter-id/client';
 export { AccountOverview, type AccountOverviewProps, type OverviewProfile, type OverviewSyncOption } from './account-overview';
