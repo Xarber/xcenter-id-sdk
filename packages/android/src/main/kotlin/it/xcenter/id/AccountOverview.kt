@@ -17,6 +17,12 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import it.xcenter.id.hints.AccountHintStore
 
 data class OverviewProfile(
     val name: String,
@@ -27,7 +33,6 @@ data class OverviewProfile(
     val administrator: Boolean = false,
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AccountOverview(
     profile: OverviewProfile?,
@@ -37,12 +42,42 @@ fun AccountOverview(
     modifier: Modifier = Modifier,
     connectionStatus: XCenterConnectionStatus = XCenterConnectionStatus.ACTIVE,
     settings: @Composable ColumnScope.() -> Unit = {},
+) = AccountOverview(profile, clientId, signIn, signOut, null, modifier, connectionStatus, settings)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AccountOverview(
+    profile: OverviewProfile?,
+    clientId: String,
+    signIn: suspend () -> Unit,
+    signOut: suspend () -> Unit,
+    selectAccount: (suspend (XCenterAccountSelection) -> Unit)?,
+    modifier: Modifier = Modifier,
+    connectionStatus: XCenterConnectionStatus = XCenterConnectionStatus.ACTIVE,
+    settings: @Composable ColumnScope.() -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     var details by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember(clientId) { mutableStateOf<String?>(null) }
+    val context = LocalContext.current.applicationContext
+    val focused = LocalWindowInfo.current.isWindowFocused
+    var suggestion by remember(clientId, profile == null) { mutableStateOf<XCenterAccountSelection?>(null) }
+    var review by remember(clientId, profile == null) { mutableStateOf(false) }
+    val enabled = profile == null && selectAccount != null && !review && focused
+    LaunchedEffect(clientId, enabled) {
+        suggestion = null
+        if (!enabled) return@LaunchedEffect
+        while (true) {
+            suggestion = withContext(Dispatchers.IO) {
+                val reference = runCatching { AccountHintStore(context).read() }.getOrNull()
+                XCenterAccountSelection.suggestion(clientId, reference)
+            }
+            if (suggestion == null) break
+            delay(90_000)
+        }
+    }
 
     fun perform(operation: suspend () -> Unit) {
         if (busy) return
@@ -68,8 +103,34 @@ fun AccountOverview(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("X-Center ID", style = MaterialTheme.typography.titleMedium)
             if (profile == null) {
-                Text("Sign in or create an account")
-                Button(onClick = { perform(signIn) }, enabled = !busy) { Text("Continue with X-Center ID") }
+                val item = suggestion
+                if (enabled && item != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+                            contentAlignment = Alignment.Center) {
+                            Text(item.username.take(1).uppercase(), style = MaterialTheme.typography.titleLarge)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Are you @${item.username}?", style = MaterialTheme.typography.titleMedium)
+                            Text("${item.group} · Shared sign-in", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = !busy, onClick = { perform {
+                            try { selectAccount(item) }
+                            catch (cancelled: CancellationException) { throw cancelled }
+                            catch (e: Exception) { if (item.linked) review = true; throw e }
+                        } }) { Text(if (item.linked) "Use this account" else "Link app") }
+                        OutlinedButton(enabled = !busy, onClick = { perform {
+                            selectAccount(XCenterAccountSelection.switchAccount)
+                        } }) { Text("Switch account") }
+                    }
+                } else {
+                    Text(if (review) "Confirm access with X-Center ID" else "Sign in or create an account")
+                    Button(onClick = { perform(signIn) }, enabled = !busy) {
+                        Text(if (review) "Review access" else "Continue with X-Center ID")
+                    }
+                }
             } else {
                 Identity(profile, connectionStatus == XCenterConnectionStatus.ACTIVE)
                 if (connectionStatus == XCenterConnectionStatus.EMAIL_REAUTHORIZATION_REQUIRED) {

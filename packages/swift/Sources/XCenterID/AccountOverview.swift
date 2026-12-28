@@ -27,6 +27,10 @@ public struct AccountOverview<Settings: View>: View {
     let settings: Settings
     let connectionStatus: XCenterConnectionStatus
 
+    let selectAccount: (@MainActor (XCenterAccountSelection) async throws -> Void)?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var suggested: XCenterAccountSelection?
+    @State private var review = false
     @State private var details = false
     @State private var busy = false
     @State private var error: String?
@@ -35,7 +39,9 @@ public struct AccountOverview<Settings: View>: View {
                 signIn: @escaping @MainActor () async throws -> Void,
                 signOut: @escaping @MainActor () async throws -> Void,
                 connectionStatus: XCenterConnectionStatus = .active,
+                selectAccount: (@MainActor (XCenterAccountSelection) async throws -> Void)? = nil,
                 @ViewBuilder settings: () -> Settings) {
+        self.selectAccount = selectAccount
         self.profile = profile
         self.clientID = clientID
         self.signIn = signIn
@@ -52,9 +58,21 @@ public struct AccountOverview<Settings: View>: View {
                 identity(profile)
                 accountWarning
                 Button("Manage account & data →") { details = true }.buttonStyle(.bordered)
+            } else if let choice = suggested, let selectAccount, !review, scenePhase == .active {
+                HStack(spacing: 12) {
+                    Image(systemName: "person.crop.circle.fill").font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
+                    VStack(alignment:.leading,spacing:4) {
+                        Text("Are you @\(choice.username)?").font(.headline)
+                        Text("\(choice.group) · Shared sign-in").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack { actions(choice, selectAccount) }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment:.leading) { actions(choice, selectAccount) }
+                }
             } else {
-                Text("Sign in or create an account").foregroundStyle(.secondary)
-                Button("Continue with X-Center ID") { perform(signIn) }.buttonStyle(.borderedProminent)
+                Text(review ? "Confirm access with X-Center ID" : "Sign in or create an account").foregroundStyle(.secondary)
+                Button(review ? "Review access" : "Continue with X-Center ID") { perform(signIn) }.buttonStyle(.borderedProminent)
             }
             if !details, let error { Text(error).foregroundStyle(.red) }
         }
@@ -88,9 +106,33 @@ public struct AccountOverview<Settings: View>: View {
             }
             .disabled(busy)
         }
-        .onChange(of: profile == nil) { signedOut in
-            if signedOut { details = false }
+        .task(id: (profile == nil && scenePhase == .active && selectAccount != nil && !review) ? clientID : "") {
+            suggested = nil
+            guard profile == nil, scenePhase == .active, selectAccount != nil, !review else { return }
+            while !Task.isCancelled {
+                let found = await XCenterAccountSelection.suggestion(clientID:clientID)
+                guard !Task.isCancelled else { return }
+                suggested = found
+                guard found != nil else { return }
+                do { try await Task.sleep(nanoseconds:90_000_000_000) } catch { return }
+            }
         }
+        .onChange(of: clientID) { _ in review = false; error = nil; suggested = nil }
+        .onChange(of: profile == nil) { signedOut in
+            if signedOut { details = false; review = false }
+        }
+    }
+
+    @ViewBuilder private func actions(_ choice:XCenterAccountSelection,
+                                       _ select:@escaping @MainActor (XCenterAccountSelection) async throws -> Void) -> some View {
+        Button(choice.linked ? "Use this account" : "Link app") {
+            perform {
+                do { try await select(choice) }
+                catch is CancellationError { throw CancellationError() }
+                catch { if choice.linked { review = true }; throw error }
+            }
+        }.buttonStyle(.borderedProminent)
+        Button("Switch account") { perform { try await select(.switchAccount) } }.buttonStyle(.bordered)
     }
 
     @ViewBuilder private var accountWarning: some View {

@@ -6,7 +6,20 @@ import 'package:jose/jose.dart';
 
 const issuer = 'https://id.xcenter.it';
 const supportedScopes = {'openid','profile','email','age_range','app_data','friends','offline_access',
-  'files_read','files_write','shared_files_read','account_overview','account_manage'};
+  'files_read','files_write','tracked_own','tracked_read','tracked_write','tracked_read_all','tracked_write_all','shared_files_read',
+  'calendars_read','calendars_write','contacts_read','contacts_write',
+  'manage_photo_libraries','manage_music_libraries','manage_recording_libraries','manage_note_libraries',
+  'manage_pdf_libraries','manage_code_libraries','manage_zip_libraries','manage_app_libraries',
+  'manage_vector_libraries','manage_spreadsheet_libraries','manage_presentation_libraries','manage_model_libraries',
+  'account_overview','account_manage'};
+
+/// Returns a display label from validated UserInfo. Never use it as an account key.
+String? getSignInGroup(Map<String, dynamic> identity) {
+  final name = identity['xcenter_sign_in_group'];
+  if (name is! String || name.length > 60 || name.trim().isEmpty ||
+      RegExp(r'[\p{Cc}\p{Cf}]', unicode: true).hasMatch(name)) return null;
+  return name.trim();
+}
 
 class XCenterOAuthError implements Exception {
   final int httpStatus;
@@ -54,11 +67,15 @@ class XCenterOAuth {
   }
   static int _now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-  ({Uri url, Map<String, Object> transaction}) begin({List<String> scopes = const [], bool promptConsent = false}) {
+  ({Uri url, Map<String, Object> transaction}) begin({List<String> scopes = const [], bool promptConsent = false,
+      String? accountChoice, bool requestAccountHint = false}) {
     final state = _random(), nonce = _random(), verifier = _random();
     final url = Uri.parse('$issuer/auth').replace(queryParameters: {
       'client_id':clientId,'redirect_uri':callback.toString(),'response_type':'code','scope':_scope([...defaultScopes,...scopes]),
       'state':state,'nonce':nonce,'code_challenge':_encode(sha256.convert(ascii.encode(verifier)).bytes),
+      if (requestAccountHint) 'xid_preview':'1',
+      if (accountChoice != null && (accountChoice == 'switch' || (!promptConsent && RegExp(r'^[a-zA-Z0-9_-]{43}$').hasMatch(accountChoice))))
+        'xid_choice':accountChoice,
       'code_challenge_method':'S256',if(promptConsent || defaultScopes.contains('offline_access') || scopes.contains('offline_access'))'prompt':'consent',
     });
     return (url:url, transaction:{'state':state,'nonce':nonce,'verifier':verifier,'expiresAt':_now()+600});
@@ -81,6 +98,29 @@ class XCenterOAuth {
       'redirect_uri':callback.toString(),'code_verifier':transaction['verifier'] as String,
     });
     return _identity(tokens, nonce:transaction['nonce'] as String);
+  }
+
+  /// Resume a previously approved link without opening the browser or following redirects.
+  Future<({Map<String,dynamic> tokens, Map<String,dynamic> identity})> useAccount({
+      required String choice,required String receipt,String? binding,List<String> scopes=const []}) async {
+    final proof=RegExp(r'^[A-Za-z0-9_-]{43}$');
+    if (!proof.hasMatch(choice) || !proof.hasMatch(receipt)) throw ArgumentError('Invalid account selection.');
+    final attempt=begin(scopes:scopes);
+    final fields=Map.of(attempt.url.queryParameters)..remove('prompt');
+    final request=http.Request('POST',Uri.parse('$issuer/account/sign-in-apply'))
+      ..followRedirects=false
+      ..headers['Content-Type']='application/json'
+      ..body=jsonEncode({...fields,'choice':choice,'receipt':receipt,if(binding!=null)'binding':binding});
+    final response=await _http.send(request).then(http.Response.fromStream).timeout(const Duration(seconds:15));
+    if (response.statusCode!=200) throw XCenterOAuthError(response.statusCode,'interaction_required');
+    final result=jsonDecode(response.body) as Map<String,dynamic>;
+    final code=result['code'];
+    if (result['iss']!=issuer || result['state']!=attempt.transaction['state'] ||
+        code is! String || !RegExp(r'^[A-Za-z0-9._~-]{12,512}$').hasMatch(code)) {
+      throw StateError('Invalid issuer response.');
+    }
+    final returned=callback.replace(queryParameters:{'state':attempt.transaction['state'] as String,'code':code});
+    return complete(returned,attempt.transaction);
   }
 
   Future<({Map<String,dynamic> tokens, Map<String,dynamic> identity})> refresh(String refreshToken,String subject) async {

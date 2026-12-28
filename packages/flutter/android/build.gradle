@@ -1,0 +1,22 @@
+group = 'it.xcenter.id.hints'
+version = '0.7.0'
+
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.2'
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.21'
+    }
+}
+apply plugin: 'com.android.library'
+if (!android.hasProperty('builtInKotlin') || !android.builtInKotlin) apply plugin: 'kotlin-android'
+
+android {
+    namespace 'it.xcenter.id.hints'
+    compileSdk 36
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    defaultConfig { minSdk 23 }
+}

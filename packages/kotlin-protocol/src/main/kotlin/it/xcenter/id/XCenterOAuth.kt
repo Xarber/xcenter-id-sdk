@@ -13,6 +13,12 @@ import kotlin.io.encoding.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Display only. Pass validated UserInfo, never a callback parameter. */
+fun getSignInGroup(identity: JSONObject): String? =
+    (identity.opt("xcenter_sign_in_group") as? String)
+        ?.takeIf { it.length <= 60 && it.none { ch -> ch.isISOControl() || ch.category == CharCategory.FORMAT } }
+        ?.trim()?.takeIf { it.isNotEmpty() }
+
 class XCenterOAuthException(val status: Int, val code: String?, val description: String? = null) :
     java.io.IOException("X-Center ID OAuth request failed (HTTP $status).") {
     val emailReauthorizationRequired get() = description == "email_reauthorization_required"
@@ -27,7 +33,12 @@ class XCenterOAuth internal constructor(
     companion object {
         const val ISSUER = "https://id.xcenter.it"
         val scopes = setOf("openid","profile","email","age_range","app_data","friends","offline_access",
-            "files_read","files_write","shared_files_read","account_overview","account_manage")
+            "files_read","files_write","tracked_own","tracked_read","tracked_write","tracked_read_all","tracked_write_all","shared_files_read",
+            "calendars_read","calendars_write","contacts_read","contacts_write",
+            "manage_photo_libraries","manage_music_libraries","manage_recording_libraries","manage_note_libraries",
+            "manage_pdf_libraries","manage_code_libraries","manage_zip_libraries","manage_app_libraries",
+            "manage_vector_libraries","manage_spreadsheet_libraries","manage_presentation_libraries","manage_model_libraries",
+            "account_overview","account_manage")
         private val secureRandom = SecureRandom()
         private val base64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
         private val proof = Regex("[A-Za-z0-9_-]{22,128}")
@@ -58,13 +69,17 @@ class XCenterOAuth internal constructor(
 
     val issuerSignOutUrl: URI get() = URI.create("$ISSUER/session/end")
 
-    fun begin(scopes:Collection<String> = emptyList(), promptConsent:Boolean=false):Login {
+    fun begin(scopes:Collection<String> = emptyList(), promptConsent:Boolean=false,
+              accountChoice:String?=null, requestAccountHint:Boolean=false):Login {
         val transaction=Transaction(random(),random(),random(),now()+600)
         val challenge=base64.encode(MessageDigest.getInstance("SHA-256").digest(transaction.verifier.encodeToByteArray()))
         val values=mutableMapOf("client_id" to clientId,"redirect_uri" to callback.toASCIIString(),"response_type" to "code",
             "scope" to scope(scopes),"state" to transaction.state,"nonce" to transaction.nonce,
             "code_challenge" to challenge,"code_challenge_method" to "S256")
         if(promptConsent || "offline_access" in scopes) values["prompt"]="consent"
+        if (requestAccountHint) values["xid_preview"]="1"
+        if (accountChoice != null && (accountChoice == "switch" || !promptConsent && accountChoice.matches(Regex("[a-zA-Z0-9_-]{43}"))))
+            values["xid_choice"]=accountChoice
         return Login(URI.create("$ISSUER/auth?"+form(values)), transaction)
     }
 

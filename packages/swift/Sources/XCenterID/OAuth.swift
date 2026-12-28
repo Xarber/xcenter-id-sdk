@@ -2,6 +2,14 @@ import Foundation
 import CryptoKit
 import Security
 
+/// Display only. Pass the validated UserInfo dictionary, never a URL parameter.
+public func getSignInGroup(_ identity: [String: Any]) -> String? {
+    guard let name = identity["xcenter_sign_in_group"] as? String, name.utf16.count <= 60,
+          name.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+    let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    return label.isEmpty ? nil : label
+}
+
 public enum XCenterOAuthFailure: Error {
     case invalidConfiguration, invalidCallback, invalidToken, expired, unsupported
     case http(Int, String?)
@@ -16,8 +24,13 @@ public struct XCenterOAuthTransaction: Codable {
 }
 
 public final class XCenterOAuth {
-    public static let supportedScopes: Set<String> = ["openid","profile","email","age_range","app_data","friends",
-        "offline_access","files_read","files_write","shared_files_read","account_overview","account_manage"]
+    public static let supportedScopes: Set<String> = ["openid","profile","email","age_range","app_data","friends","offline_access",
+        "files_read","files_write","tracked_own","tracked_read","tracked_write","tracked_read_all","tracked_write_all","shared_files_read",
+        "calendars_read","calendars_write","contacts_read","contacts_write",
+        "manage_photo_libraries","manage_music_libraries","manage_recording_libraries","manage_note_libraries",
+        "manage_pdf_libraries","manage_code_libraries","manage_zip_libraries","manage_app_libraries",
+        "manage_vector_libraries","manage_spreadsheet_libraries","manage_presentation_libraries","manage_model_libraries",
+        "account_overview","account_manage"]
 
     public let clientID: String
     public let redirectURI: URL
@@ -74,7 +87,8 @@ public final class XCenterOAuth {
         return (["openid"]+values).filter { seen.insert($0).inserted }.joined(separator:" ")
     }
 
-    public func begin(scopes: [String] = [], promptConsent: Bool = false) throws -> (url: URL, transaction: XCenterOAuthTransaction) {
+    public func begin(scopes: [String] = [], promptConsent: Bool = false,
+                      accountChoice: String? = nil, requestAccountHint: Bool? = nil) throws -> (url: URL, transaction: XCenterOAuthTransaction) {
         let transaction = try XCenterOAuthTransaction(state:rng(),nonce:rng(),verifier:rng(),expiresAt:Date().addingTimeInterval(600))
         let challenge = base64URL(Data(SHA256.hash(data:Data(transaction.verifier.utf8))))
         var url = URLComponents(url:XCenterDataClient.issuer.appendingPathComponent("auth"),resolvingAgainstBaseURL:false)!
@@ -82,6 +96,11 @@ public final class XCenterOAuth {
             "scope":try scope(scopes),"state":transaction.state,"nonce":transaction.nonce,
             "code_challenge":challenge,"code_challenge_method":"S256"]
         if promptConsent || scopes.contains("offline_access") { values["prompt"] = "consent" }
+        if requestAccountHint ?? (secret == nil && AccountHintKeychain() != nil && AccountHintKeychain(privateFor:clientID) != nil) {
+            values["xid_preview"] = "1"
+        }
+        if let choice = accountChoice, choice == "switch" || (!promptConsent &&
+            choice.range(of:#"^[a-zA-Z0-9_-]{43}$"#,options:.regularExpression) != nil) { values["xid_choice"] = choice }
         url.queryItems = values.map { URLQueryItem(name:$0.key,value:$0.value) }
         return (url.url!,transaction)
     }
@@ -104,7 +123,13 @@ public final class XCenterOAuth {
         }
         let tokens = try await request("/token",form:["grant_type":"authorization_code","code":code,
             "redirect_uri":redirectURI.absoluteString,"code_verifier":transaction.verifier])
-        return try await verify(tokens,nonce:transaction.nonce)
+        let result = try await verify(tokens,nonce:transaction.nonce)
+        if secret == nil, let reference = tokens["xcenter_account_hint"] as? String,
+           let binding = tokens["xcenter_device_binding"] as? String,
+           AccountHintKeychain(privateFor:clientID)?.write(binding) == true {
+            AccountHintKeychain()?.write(reference)
+        }
+        return result
     }
 
     public func refresh(_ refreshToken: String, subject: String) async throws -> (tokens: [String:Any], identity: [String:Any]) {

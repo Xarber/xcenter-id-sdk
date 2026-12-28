@@ -1,12 +1,20 @@
 {
   "name": "@authnjs/expo",
-  "version": "0.10.0",
+  "version": "0.13.0",
   "license": "AGPL-3.0-only",
   "type": "module",
   "main": "./index.tsx",
   "types": "./index.tsx",
   "files": [
     "index.tsx",
+    "app.plugin.cjs",
+    "expo-module.config.json",
+    "ios",
+    "android",
+    "urls.js",
+    "urls.d.ts",
+    "device-account.ts",
+    "overview-suggestion.tsx",
     "README.md",
     "LICENSE",
     "authorize-native.ts",
@@ -21,12 +29,16 @@
   "peerDependencies": {
     "react": "^19.0.0",
     "react-native": ">=0.83 <0.89",
+    "expo-modules-core": "^58.0.0",
     "expo-auth-session": "~58.0.18 || ~58.0.19",
     "expo-crypto": "~58.0.8",
     "expo-web-browser": "~58.0.8 || ~58.1.0"
   },
   "exports": {
     ".": "./index.tsx",
+    "./app.plugin.cjs": "./app.plugin.cjs",
+    "./package.json": "./package.json",
+    "./device-account": "./device-account.ts",
     "./authorize-native": "./authorize-native.ts",
     "./registered-signin": "./registered-signin.tsx",
     "./account-overview": "./account-overview.tsx",
@@ -45,7 +57,7 @@
     }
   },
   "dependencies": {
-    "@xcenter-id/client": "0.8.0",
+    "@xcenter-id/client": "0.11.0",
     "node-forge": "^1.4.4",
     "@types/node-forge": "^1.3.14"
   }

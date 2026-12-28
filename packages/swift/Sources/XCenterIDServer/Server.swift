@@ -57,7 +57,13 @@ public final class XCenterServerOAuth {
         fileprivate let data: Data
     }
 
-    public func begin() throws -> (url:URL,transaction:XCenterOAuthTransaction) { try client.begin(scopes:scopes) }
+    public func begin(accountChoice:String? = nil,requestAccountHint:Bool = false) throws -> (url:URL,transaction:XCenterOAuthTransaction) {
+        try client.begin(scopes:scopes,accountChoice:accountChoice,requestAccountHint:requestAccountHint)
+    }
+    /// Validate the application's own origin and CSRF proof before calling.
+    public func useAccount(choice:String,receipt:String) async throws -> (tokens:[String:Any],identity:[String:Any]) {
+        try await client.resumeFromServer(choice:choice,receipt:receipt,scopes:scopes)
+    }
     public func complete(_ url:URL,transaction:XCenterOAuthTransaction) async throws -> (tokens:[String:Any],identity:[String:Any]) {
         try await client.complete(url,transaction:transaction)
     }

@@ -29,3 +29,7 @@ Request `offline_access` by default for regular account sign-in. Let the hosted 
 An authorized profile photo is a protected issuer resource. Fetch it with the current user's bearer token on the issuer origin. Pass the component a safe image source supplied by the product, such as authenticated backend avatar route, browser Blob URL or in-memory image data. Revoke object URLs and clear private caches on sign-out. Never put bearer tokens in an image URL. Provider verification and admin badges do not grant any privilege in the host product.
 
 [Read the full capability guide](capabilities.md) for access scopes, permissions, age bands, email, friends, user-owned data, app-owned storage and public or shared data.
+
+## Return after Cancel
+
+Handle cancellation in the original app. Validate the callback against the pending attempt, including its state and issuer. On a user denial, clear that attempt, dismiss the sign-in sheet or replace the callback page with the saved app screen. Use an app-owned route stored before sign-in. Never follow a return URL from the callback. Keep existing sessions and grants, skip token exchange and do not restart authorization automatically. See [SDK cancellation handling](CONFIGURATION.md#canceling-sign-in).

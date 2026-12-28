@@ -58,8 +58,7 @@ import {Peer} from "peerjs";
 
 const lease = await user.peers.openPeerJS({discoverable: true});
 const peer = new Peer(lease.id, {
-  host: "id.xcenter.it",
-  port: 443,
+  host: lease.host, port: lease.port,
   secure: true,
   path: lease.path,
   key: lease.key,

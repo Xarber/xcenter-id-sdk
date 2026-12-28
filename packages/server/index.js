@@ -1,12 +1,22 @@
 import {loadXCenterConfig} from './config.js';
 export {loadXCenterConfig} from './config.js';
 import * as oidc from 'openid-client';
-import {readConnectionStatus} from '@xcenter-id/client';
-export {getAccountIssue} from '@xcenter-id/client';
+import {readConnectionStatus,sharedSignInParameters,applyAccountCode,scopes as permissionScopes} from '@xcenter-id/client';
+export {getAccountIssue,getSignInGroup} from '@xcenter-id/client';
 export * from './data.js';
 
 export const issuer = 'https://id.xcenter.it';
-const supportedScopes = new Set(['openid', 'profile', 'email', 'age_range', 'app_data', 'friends', 'offline_access', 'files_read', 'files_write', 'shared_files_read', 'account_overview', 'account_manage']);
+const supportedScopes = new Set(permissionScopes);
+
+/** TLS options for supported Node.js IMAP and SMTP libraries. Use a mailbox-specific password. */
+export function mailClientOptions({username,password}){
+  if(typeof username!=='string'||!username.trim()||typeof password!=='string'||!password)throw new TypeError('Provide a mailbox username and mail-client password.');
+  const auth={user:username.trim(),pass:password};
+  return {
+    imap:{host:'mail.xcenter.it',port:993,secure:true,auth:{...auth}},
+    smtp:{host:'mail.xcenter.it',port:465,secure:true,auth:{...auth}},
+  };
+}
 
 export function redirectURL(value) {
   const url = new URL(value);
@@ -44,8 +54,8 @@ export async function createXCenterOIDC(options) {
   oidc.enableNonRepudiationChecks(config);
   const requested = new Set(['openid', ...scopes]);
 
-  return {
-    async begin() {
+  const oauth={
+    async begin({accountChoice,requestAccountHint}={}) {
       const transaction = {
         state: oidc.randomState(),
         nonce: oidc.randomNonce(),
@@ -60,8 +70,15 @@ export async function createXCenterOIDC(options) {
         code_challenge: await oidc.calculatePKCECodeChallenge(transaction.verifier),
         code_challenge_method: 'S256',
       };
+      if(!local)Object.assign(params,sharedSignInParameters({accountChoice,requestAccountHint,promptConsent}));
       if (promptConsent || requested.has('offline_access')) params.prompt = 'consent';
       return { url: oidc.buildAuthorizationUrl(config, params), transaction };
+    },
+    async useAccount(selection,{signal}={}){
+      if(promptConsent||local)throw Object.assign(new Error('Confirm access to continue.'),{error:'interaction_required'});
+      const {url,transaction}=await oauth.begin();
+      const result=await applyAccountCode(url,selection,{signal});
+      return oauth.complete(result,transaction);
     },
     async complete(callback, transaction) {
       if (!transaction || transaction.expiresAt < Date.now()) throw new Error('Sign-in transaction expired.');
@@ -114,6 +131,7 @@ export async function createXCenterOIDC(options) {
       return oidc.refreshTokenGrant(config, refreshToken);
     },
   };
+  return oauth;
 }
 
 export {createSessionTokenSource} from "./refresh.js";

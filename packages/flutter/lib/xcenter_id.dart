@@ -1,13 +1,17 @@
 library;
 
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart' as widgets show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
+import 'shared_sign_in.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'data_client.dart';
 
 export 'browser_sign_in.dart';
 export 'data_client.dart';
 export 'oauth.dart';
-export "package:xcenter_id_server/xcenter_id_server.dart" show XCenterSessionTokens, XCenterSessionTokenSource;
+export 'shared_sign_in.dart';
+export "package:xcenter_id_server/xcenter_id_server.dart" show XCenterSessionTokens, XCenterSessionTokenSource, getSignInGroup;
 
 
 class OverviewProfile {
@@ -29,13 +33,14 @@ class AccountOverview extends StatefulWidget {
   final OverviewProfile? profile;
   final String clientId;
   final Future<void> Function() signIn;
+  final Future<void> Function(XCenterAccountSelection)? selectAccount;
   final Future<void> Function() signOut;
   final Widget? settings;
   final XCenterConnectionStatus connectionStatus;
 
   const AccountOverview({
     super.key, required this.profile, required this.clientId,
-    required this.signIn, required this.signOut, this.settings,
+    required this.signIn, required this.signOut, this.settings, this.selectAccount,
     this.connectionStatus = XCenterConnectionStatus.active,
   });
 
@@ -43,16 +48,69 @@ class AccountOverview extends StatefulWidget {
   State<AccountOverview> createState() => _AccountOverviewState();
 }
 
-class _AccountOverviewState extends State<AccountOverview> {
+class _AccountOverviewState extends State<AccountOverview> with widgets.WidgetsBindingObserver {
+  XCenterAccountSelection? _suggestion;
+  bool _review=false;
+  int _revision=0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    widgets.WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+  @override
+  void didUpdateWidget(AccountOverview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if(widget.clientId!=oldWidget.clientId || (widget.profile==null)!=(oldWidget.profile==null) ||
+        (widget.selectAccount==null)!=(oldWidget.selectAccount==null)) {
+      _suggestion=null;
+      _review=false;
+      _error=null;
+      _load();
+    }
+  }
+  @override
+  void didChangeAppLifecycleState(widgets.AppLifecycleState state) {
+    if(state==widgets.AppLifecycleState.resumed){_load();}
+    else {
+      ++_revision;
+      _timer?.cancel();
+      if(mounted && _suggestion!=null)setState(()=>_suggestion=null);
+    }
+  }
+  @override
+  void dispose(){
+    ++_revision;
+    _timer?.cancel();
+    widgets.WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final revision=++_revision;
+    _timer?.cancel();
+    if(widget.profile!=null || widget.selectAccount==null || _review)return;
+    final item=await XCenterAccountSelection.suggestion(widget.clientId);
+    if(!mounted || revision!=_revision || _review)return;
+    setState(()=>_suggestion=item);
+    if(item!=null)_timer=Timer(const Duration(seconds:90),_load);
+  }
+
   bool _busy = false;
   String? _error;
 
-  Future<void> _signIn() async {
+  Future<void> _signIn([XCenterAccountSelection? selection]) async {
     setState(() { _busy = true; _error = null; });
     try {
-      await widget.signIn();
+      if(selection==null){await widget.signIn();}
+      else {await widget.selectAccount!(selection);}
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not sign in with X-Center ID.');
+      if (mounted) setState(() {
+        _review=selection?.linked==true;
+        _error=_review?'Confirm access to continue.':'Could not sign in with X-Center ID.';
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -73,11 +131,24 @@ class _AccountOverviewState extends State<AccountOverview> {
             Text('X-Center ID', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 10),
             if (profile == null) ...[
-              const Text('Sign in or create an account'),
-              FilledButton(
-                onPressed: _busy ? null : _signIn,
-                child: const Text('Continue with X-Center ID'),
-              ),
+              if (_suggestion case final item? when !_review) ...[
+                Row(children:[
+                  CircleAvatar(child:Text(item.username[0].toUpperCase())),
+                  const SizedBox(width:12),
+                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Text('Are you @${item.username}?',style:Theme.of(context).textTheme.titleMedium),
+                    Text('${item.group} · Shared sign-in'),
+                  ])),
+                ]),
+                const SizedBox(height:12),
+                Wrap(spacing:8,runSpacing:8,children:[
+                  FilledButton(onPressed:_busy?null:()=>_signIn(item),child:Text(item.linked?'Use this account':'Link app')),
+                  OutlinedButton(onPressed:_busy?null:()=>_signIn(XCenterAccountSelection.switchAccount),child:const Text('Switch account')),
+                ]),
+              ] else ...[
+                Text(_review?'Confirm access with X-Center ID':'Sign in or create an account'),
+                FilledButton(onPressed:_busy?null:()=>_signIn(),child:Text(_review?'Review access':'Continue with X-Center ID')),
+              ],
             ] else ...[
               _Identity(profile, showPhoto: !blocked),
               if (blocked) Card.outlined(

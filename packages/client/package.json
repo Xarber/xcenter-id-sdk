@@ -1,6 +1,6 @@
 {
   "name": "@xcenter-id/client",
-  "version": "0.8.0",
+  "version": "0.11.0",
   "type": "module",
   "license": "AGPL-3.0-only",
   "exports": {
@@ -13,6 +13,7 @@
     "index.js",
     "index.d.ts",
     "oauth.js",
+    "shared-sign-in.js",
     "config.js",
     "LICENSE",
     "session.js",

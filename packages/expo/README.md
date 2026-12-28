@@ -86,3 +86,7 @@ Pass the photo as a React Native image source after obtaining it with the author
 `signIn` uses `ASWebAuthenticationSession` on iOS and the system Custom Tab on Android. The matching registered HTTPS callback closes the browser session. The registered HTTPS iOS flow needs iOS 17.4 or newer. For an iOS backend handoff without an app callback, pass `iosBackendSignIn={{ begin }}`. Return `{url, complete}` from `begin(signal)`, with an HTTPS browser URL and a proof-bound pickup function. After `complete(signal)` validates and saves the product session, the SDK dismisses the iOS sheet. Cancel polling when the signal aborts.
 
 For web, pass `webSignIn={{ startPath: '/sign-in/xcenter' }}` for a same-origin HTTPS backend start route. On successful code exchange, the backend restores the product session and redirects back to Settings. A custom `onSignIn` still takes precedence and should use the same platform authentication and automatic completion behavior.
+
+## Shared sign-in
+
+[Configure the native hint store](../../docs/SIGN_IN_GROUPS.md#expo-and-react-native) in every participating build. Account Overview can offer **Link app** before the first approval and **Use this account** to resume an unchanged link without navigation. Store the app’s session before returning the full profile from `onAuthorized`. Resume sync from `onAccountApplied`. For Expo Web, implement GET and POST on the same origin as the app. A failed direct exchange offers **Review access** without launching an automatic browser fallback.

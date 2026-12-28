@@ -41,6 +41,12 @@ await service.records.put('notes', 'first', {data:{title:'First note'},public:fa
 
 Store the returned transaction with the product session, redirect the user to its URL, then consume the transaction once with `auth.complete(callback, transaction)`. Verified native clients can use the existing backend handoff on devices without a supported callback.
 
+### Canceling sign-in
+
+Handle cancellation in the original app. Validate the callback against the pending attempt, including its state and issuer. On a user denial, clear that attempt, dismiss the sign-in sheet or replace the callback page with the saved app screen. Use an app-owned route stored before sign-in. Never follow a return URL from the callback. Keep existing sessions and grants, skip token exchange and do not restart authorization automatically.
+
+In the updated source, the public JavaScript client rejects `complete()` with `error === 'access_denied'` and `canceled === true` for a validated cancellation. Handle malformed responses and permission policy failures separately. Expo’s `authorizeNative()` and `createExpoOAuth().signIn()` return `null` on cancellation. `RegisteredAppSignIn` and the built-in `AccountOverview` sign-in adapter accept an optional `onCancel()` for clearing pending UI. They skip `onAuthorized()` on that path.
+
 | Backend | Source package | Initialization |
 | --- | --- | --- |
 | Node.js 22+ | `packages/server` | `createXCenterOIDC(options)`, `createServiceClient(options)` |
@@ -58,3 +64,26 @@ Issuer sign-out opens the provider's session end page. Unlinking from the dashbo
 Request `offline_access` by default alongside `openid` and other required scopes for normal account sign-in. Omit it for an intentionally short session or when the app cannot securely handle renewal. Use `prompt=consent` when explicitly asking the user to make or revisit this choice. The hosted X-Center ID consent page lets users turn off **Stay signed in**. Skip any duplicate prompt or checkbox in the app. A successful sign-in can still omit a refresh token if the user declines. Finish sign-in with a short session that ends by the issuer access token’s expiry.
 
 Use the returned refresh token as evidence that session renewal was granted. Retain it on the confidential backend, or in OS-protected storage for a public native app that owns the exchange. Refresh on demand, serialize rotation, and replace the previous token with the returned token. Clear the session and ask the user to sign in again if renewal is rejected. For backend browser handoffs, return only a product session and whether persistence was granted to the native client.
+
+## Choose permissions
+
+Request only the scopes the current feature uses. The [tracked item guide](TRACKED_ITEMS.md) explains the separate switches under Permissions for each source and the implications of account-wide access. See [calendar and contacts](DAV.md) for per-collection consent.
+
+For account or application folders, library management is separate from general file access. Choose only the matching scope. These names are available in the JavaScript, Node, Expo, Swift, Kotlin and Dart sign-in clients.
+
+| Library | Scope |
+| --- | --- |
+| Photos and videos | `manage_photo_libraries` |
+| Music | `manage_music_libraries` |
+| Recordings | `manage_recording_libraries` |
+| Notes | `manage_note_libraries` |
+| PDF | `manage_pdf_libraries` |
+| Code | `manage_code_libraries` |
+| ZIP | `manage_zip_libraries` |
+| App installers | `manage_app_libraries` |
+| Vector graphics | `manage_vector_libraries` |
+| Spreadsheets | `manage_spreadsheet_libraries` |
+| Presentations | `manage_presentation_libraries` |
+| 3D models | `manage_model_libraries` |
+
+Recognizing a scope allows the client to ask. It never grants access automatically. Check the granted scope before using a feature and handle withdrawal on every request.

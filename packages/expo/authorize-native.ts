@@ -1,7 +1,9 @@
 import { AuthRequest, CodeChallengeMethod, ResponseType, fetchDiscoveryAsync } from 'expo-auth-session';
 import { randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
-import {matchesNativeCallback} from './managed-signin-urls';
+import {isNativeCancellation,matchesNativeCallback} from './managed-signin-urls';
+
+import {applyAccountCode,sharedSignInParameters,scopes as supportedScopes,type AccountSelection} from '@xcenter-id/client';
 
 export type NativeAuthorizationOptions = {
   issuer: string;
@@ -10,6 +12,9 @@ export type NativeAuthorizationOptions = {
   scopes?: readonly string[];
   nonce?: string;
   promptConsent?: boolean;
+  selection?:AccountSelection;
+  requestAccountHint?:boolean;
+  binding?:string;
 };
 
 export type NativeAuthorizationCode = {
@@ -31,7 +36,7 @@ function https(value: string) {
 }
 
 /** Obtain a code for the host's approved public sign-in client. */
-export async function authorizeNative({ issuer, clientId, redirectUri,scopes=['openid'],nonce:providedNonce,promptConsent=false }: NativeAuthorizationOptions):
+export async function authorizeNative({ issuer, clientId, redirectUri,scopes=['openid'],nonce:providedNonce,promptConsent=false,selection,requestAccountHint,binding }: NativeAuthorizationOptions):
   Promise<NativeAuthorizationResult | null> {
   if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
     throw new Error('Use the website backend to start web sign-in');
@@ -49,16 +54,28 @@ export async function authorizeNative({ issuer, clientId, redirectUri,scopes=['o
     [discovery.authorizationEndpoint,discovery.tokenEndpoint].some(endpoint=>new URL(endpoint).origin!==new URL(issuer).origin)) {
     throw new Error('Invalid issuer discovery');
   }
-  if(scopes.length>12||scopes.some(scope=>!['openid','profile','email','age_range','app_data','friends','offline_access','files_read','files_write','shared_files_read','account_overview','account_manage'].includes(scope)))throw new Error('Unsupported X-Center permission scope');
+  if(scopes.length>supportedScopes.length||scopes.some(scope=>!(supportedScopes as readonly string[]).includes(scope)))throw new Error('Unsupported X-Center permission scope');
   if(providedNonce&&!/^[A-Za-z0-9_-]{22,256}$/.test(providedNonce))throw new Error('Use a cryptographically random transaction nonce');
   const nonce = providedNonce??randomUUID();
   const request = new AuthRequest({
-    clientId, redirectUri, responseType: ResponseType.Code, scopes: [...new Set(['openid',...scopes])],
-    usePKCE: true, codeChallengeMethod: CodeChallengeMethod.S256, extraParams: { nonce,...(promptConsent||scopes.includes('offline_access')?{prompt:'consent'}:{}) },
+    clientId, redirectUri, state:randomUUID(), responseType: ResponseType.Code, scopes: [...new Set(['openid',...scopes])],
+    usePKCE: true, codeChallengeMethod: CodeChallengeMethod.S256, extraParams: { nonce,
+      ...sharedSignInParameters({accountChoice:selection?.choice,requestAccountHint,promptConsent}),...(promptConsent||scopes.includes('offline_access')?{prompt:'consent'}:{}) },
   });
   const expiresAt = Date.now() + 10 * 60_000;
+  if(selection?.linked){
+    // No browser launch, deep link or navigation. An unchanged link gets
+    // an ordinary app-specific PKCE exchange in the current screen.
+    if(promptConsent||!binding)throw Object.assign(new Error('Confirm access to continue.'),{error:'interaction_required'});
+    const url=await request.makeAuthUrlAsync(discovery);
+    const returned=await applyAccountCode(url,selection,{binding});
+    const code=returned.searchParams.get('code');
+    if(!code||!request.codeVerifier||!matchesNativeCallback(returned.href,redirectUri))throw new Error('Invalid account selection.');
+    return {code,verifier:request.codeVerifier,nonce,redirectUri,state:request.state,callbackUrl:returned.href,expiresAt};
+  }
   const result = await request.promptAsync(discovery,{preferUniversalLinks:true});
   if (result.type === 'cancel' || result.type === 'dismiss') return null;
+  if (result.type === 'error' && isNativeCancellation(result.url,redirectUri,request.state,issuer)) return null;
   if (result.type !== 'success' || result.params.state !== request.state ||
     !result.params.code || !request.codeVerifier || !matchesNativeCallback(result.url,redirectUri)) {
     throw new Error('Authorization could not be completed');

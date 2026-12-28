@@ -40,6 +40,10 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
 
     fun avatar() = send("/v1/profile/avatar")
     fun friends() = send("/v1/profile/friends")
+    fun trackedItems() = send("/v1/tracked-items")
+    fun trackedHistory(id:String, before:Int? = null) = send("/v1/tracked-items?id="+segment(id,36)+(before?.let { "&before=$it" } ?: ""))
+    fun saveTrackedItem(data:JSONObject,id:String? = null,revision:Int? = null) =
+        send("/v1/tracked-items","POST",JSONObject().put("action","save").put("data",data).put("id",id).put("revision",revision))
     fun publicProfile(username: String) = send("/public/profiles/${handle(username)}", authenticated = false)
     fun publicAvatar(username: String) = send("/public/profiles/${handle(username)}/avatar", authenticated = false)
     fun appIcon(registrationId: String) = send("/public/app-icons/${segment(registrationId, 36)}", authenticated = false)
@@ -78,16 +82,39 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
     fun deleteAppBackup(id:String) = send("/v1/apps/${segment(requireNotNull(clientId),100)}/backups/${segment(id,36)}","DELETE")
     fun requestAppBackupRestore(id:String) = send("/v1/apps/${segment(requireNotNull(clientId),100)}/backups/${segment(id,36)}/restore","POST",JSONObject())
 
-    fun listAppFiles(cursor: String? = null) = send(appFiles+query("cursor",cursor))
+    fun listAppFiles(cursor: String? = null, folder: String? = null): ByteArray {
+        val params = listOf(query("cursor", cursor), query("folder", folder))
+            .filter { it.isNotEmpty() }.joinToString("&") { it.drop(1) }
+        return send(appFiles + if (params.isEmpty()) "" else "?$params")
+    }
+
+    fun getAppRootAccess() = send("$appFiles/access")
+    fun setAppRootAccess(rootWritable: Boolean) =
+        send("$appFiles/access", "PUT", JSONObject().put("rootWritable", rootWritable))
+
+    fun createAppFolder(name: String, parent: String? = null, kind: String? = null, browseable: Boolean? = null) =
+        createAppFolder(name, parent, kind, browseable, null, null)
+
+    fun createAppFolder(name: String, parent: String? = null, kind: String? = null, browseable: Boolean? = null,
+                        editable: Boolean?, writable: Boolean?) =
+        send("$appFiles/folders", "POST", JSONObject().put("name", name)
+            .putOpt("folder", parent).putOpt("kind", kind).putOpt("browseable", browseable)
+            .putOpt("editable", editable).putOpt("writable", writable))
+
+    fun updateAppFolder(id: String, patch: JSONObject) =
+        send("$appFiles/folders/${segment(id,36)}", "PATCH", patch)
+
+    fun deleteAppFolder(id: String, recursive: Boolean = false) =
+        send("$appFiles/folders/${segment(id,36)}" + query("recursive", if (recursive) "1" else null), "DELETE")
     fun getAppFile(id: String) = send("$appFiles/${segment(id,36)}?metadata=1")
     fun downloadAppFile(id: String) = send("$appFiles/${segment(id,36)}")
     fun deleteAppFile(id: String) = send("$appFiles/${segment(id,36)}","DELETE")
     fun setAppFileBrowseable(id: String, browseable: Boolean) =
         setAppFileVisibility(id,browseable)
-    fun setAppFileVisibility(id: String, browseable: Boolean, editable: Boolean? = null) =
-        send("$appFiles/${segment(id,36)}","PUT",JSONObject().put("browseable",browseable).putOpt("editable",editable))
-    fun startAppUpload(name: String, size: Long, browseable: Boolean = false, editable: Boolean = false) =
-        send("$appFiles/uploads","POST",JSONObject().put("name",name).put("size",size).put("browseable",browseable).put("editable",editable))
+    fun setAppFileVisibility(id: String, browseable: Boolean, editable: Boolean? = null, writable: Boolean? = null) =
+        send("$appFiles/${segment(id,36)}","PUT",JSONObject().put("browseable",browseable).putOpt("editable",editable).putOpt("writable",writable))
+    fun startAppUpload(name: String, size: Long, browseable: Boolean = false, editable: Boolean = false, folder: String? = null, writable: Boolean? = null) =
+        send("$appFiles/uploads","POST",JSONObject().put("name",name).put("size",size).put("browseable",browseable).put("editable",editable).putOpt("folder",folder).putOpt("writable",writable))
     fun appUploadStatus(id: String) = send("$appFiles/uploads/${segment(id,36)}")
     fun appendAppUpload(id: String, position: Long, content: ByteArray) =
         send("$appFiles/uploads/${segment(id,36)}","PUT",JSONObject().put("position",position).put("content",Base64.encode(content)))
@@ -159,8 +186,28 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
         return "/$prefix/apps/${segment(id,100)}/data/${segment(collection,80)}"
     }
 
+    private fun davPath(collection: String? = null, name: String? = null): String {
+        val base = "/v1/dav/collections"
+        if (collection == null) return base
+        val path = "$base/${segment(collection,36)}/resources"
+        if (name == null) return path
+        require(name.length <= 160 && name.matches(Regex("""^[\p{L}\p{N} _.-]+\.(ics|vcf)$""", RegexOption.IGNORE_CASE)))
+        return "$path/${java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")}"
+    }
+
+    fun listDavCollections() = send(davPath())
+    fun listDavResources(collection: String) = send(davPath(collection))
+    fun getDavResource(collection: String, name: String) = send(davPath(collection, name))
+    fun createDavResource(collection: String, name: String, content: String) =
+        send(davPath(collection, name), "PUT", JSONObject().put("content", content), davCreate = true)
+    fun replaceDavResource(collection: String, name: String, content: String, etag: String) =
+        send(davPath(collection, name), "PUT", JSONObject().put("content", content), davMatch = etag)
+    fun deleteDavResource(collection: String, name: String, etag: String) =
+        send(davPath(collection, name), "DELETE", davMatch = etag)
+
     private fun send(path: String, method: String = "GET", payload: JSONObject? = null,
-                     revision: Long? = null, authenticated: Boolean = true, peerProof: String? = null): ByteArray {
+                     revision: Long? = null, authenticated: Boolean = true, peerProof: String? = null,
+                     davMatch: String? = null, davCreate: Boolean = false): ByteArray {
         val headers=mutableMapOf<String,String>()
         if (authenticated) {
             val credential = requireNotNull(accessToken) { "Sign in first." }.invoke()
@@ -174,6 +221,14 @@ class XCenterDataClient internal constructor(private val clientId: String?, priv
         if(peerProof!=null){
             require(peerProof.matches(Regex("[A-Za-z0-9_-]{43}"))) { "Supply a valid peer proof." }
             headers["X-XCenter-Peer-Proof"]=peerProof
+        }
+        if(davMatch!=null){
+            require(path.startsWith("/v1/dav/collections/")&&!davCreate&&davMatch.matches(Regex("\"[!#-~]{0,180}\"")))
+            headers["If-Match"]=davMatch
+        }
+        if(davCreate){
+            require(path.startsWith("/v1/dav/collections/"))
+            headers["If-None-Match"]="*"
         }
         if(payload!=null)headers["Content-Type"]="application/json"
         return transport(DataRequest(ISSUER+path,method,headers,payload?.toString()?.encodeToByteArray()))

@@ -98,3 +98,20 @@ Use **App configuration** to export and copy the current version 1 JSON before c
 In Developer Apps → Permissions → Email address eligibility, a verified active registration can require an active verified address and independently exclude X-Center ID mailboxes or Hide My Email addresses. Request the standard `email` scope. The hosted authorization screen names the restrictions, filters address choices and blocks approval when there is no eligible address. Direct the user to the profile link to add and verify an address and then restart the app's authorization.
 
 Treat missing eligibility or an invalid refresh as an interactive reauthorization requirement. After it succeeds, fetch UserInfo and update the verified email on the existing product account identified by validated `iss` and pairwise `sub`. Keep that identity stable and preserve its records. Resolve email conflicts explicitly and require the current issuer credential wherever the product depends on the eligible email. Hosted X-Center ID records keep their existing account and app keys.
+
+## Library favorites in development
+
+Read `favorite` on each authorized account or app file in a listing and on its individual metadata response. It describes current library membership. Ordinary files return false. A favorite change leaves the file ID and SHA-256 unchanged, so refresh metadata independently of content. Older servers and incoming share descriptors may omit the field. Treat omission as unknown. Do not copy the sender’s preference into a recipient’s account or request write permission to read it.
+
+```js
+const { files } = await user.files.list({ folder: folderId });
+const favorites = files.filter(item => item.favorite === true);
+const current = await user.files.get(fileId);
+const marked = current.favorite === true;
+```
+
+Swift, Kotlin and Dart clients read the same JSON property from list entries and `getFile` or `getAppFile` results. A delegated read does not grant favorite mutation, access to secure folders or access to another app's data.
+
+## Calendars and contacts
+
+Use `user.dav.collections()` or `listDavCollections()` to identify allowed collections by `component`. Calendar events (`VEVENT`) and reminders (`VTODO`) use separate collection IDs and grants with the same calendar scopes. Read or write only the selected collection. If `component` is missing, never assume task support. An event’s `VALARM` controls its alert. Use `VTODO` for a checkable task. Keep task UIDs, alarms, time zones, recurrence details, extended fields and the current ETag when editing a complete `.ics` document. Use the sign-in scopes `calendars_read`, `calendars_write`, `contacts_read` or `contacts_write` only for requested features. The user must also approve each collection in Settings.

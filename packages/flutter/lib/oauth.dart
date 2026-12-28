@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:xcenter_id_server/xcenter_id_server.dart';
 import 'browser_sign_in.dart';
+import 'shared_sign_in.dart';
 
 /// Public OIDC sign-in. Persist the returned validated session with your app's secure storage.
 class XCenterNativeOAuth {
@@ -10,17 +11,29 @@ class XCenterNativeOAuth {
   XCenterNativeOAuth({required String clientId,required Uri redirectUri,this.defaultScopes=const []})
       : _client=XCenterOAuth.publicClient(clientId,redirectUri);
 
-  Future<({Map<String,dynamic> tokens,Map<String,dynamic> identity})> signIn({List<String> scopes=const []}) async {
-    final request=_client.begin(scopes:[...defaultScopes,...scopes]);
+  Future<({Map<String,dynamic> tokens,Map<String,dynamic> identity})> signIn({
+      List<String> scopes=const [], XCenterAccountSelection? selection}) async {
+    if (selection != null && selection.linked) {
+      final proof=await XCenterAccountSelection.privateBinding(_client.clientId);
+      if (proof==null || selection.receipt==null) throw XCenterOAuthError(409,'interaction_required');
+      return _client.useAccount(choice:selection.choice,receipt:selection.receipt!,binding:proof,
+          scopes:[...defaultScopes,...scopes]);
+    }
+    final request=_client.begin(scopes:[...defaultScopes,...scopes],accountChoice:selection?.choice,
+        requestAccountHint:await XCenterAccountSelection.configured());
     final result=await authorizeBrowser(BrowserRequest(authorization:request.url,callback:_client.callback));
-    return _client.complete(result,request.transaction);
+    return complete(result,request.transaction);
   }
 
-  ({Uri url, Map<String,Object> transaction}) begin({List<String> scopes=const []}) =>
-      _client.begin(scopes:[...defaultScopes,...scopes]);
+  ({Uri url, Map<String,Object> transaction}) begin({List<String> scopes=const [],String? accountChoice,bool requestAccountHint=false}) =>
+      _client.begin(scopes:[...defaultScopes,...scopes],accountChoice:accountChoice,requestAccountHint:requestAccountHint);
 
   Future<({Map<String,dynamic> tokens,Map<String,dynamic> identity})> complete(
-      Uri returned, Map<String,Object?> transaction) => _client.complete(returned,transaction);
+      Uri returned, Map<String,Object?> transaction) async {
+    final result=await _client.complete(returned,transaction);
+    await XCenterAccountSelection.remember(_client.clientId,result.tokens);
+    return result;
+  }
 
   Future<({Map<String,dynamic> tokens,Map<String,dynamic> identity})> refresh(String token,String subject) =>
       _client.refresh(token,subject);

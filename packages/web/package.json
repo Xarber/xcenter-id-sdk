@@ -1,11 +1,14 @@
 {
   "name": "@xcenter-id/web",
-  "version": "0.9.0",
+  "version": "0.12.0",
   "type": "module",
   "license": "AGPL-3.0-only",
   "exports": {
     ".": "./account-overview.js",
-    "./peers": {"types": "./peers.d.ts", "default": "./peers.js"},
+    "./peers": {
+      "types": "./peers.d.ts",
+      "default": "./peers.js"
+    },
     "./urls": "./urls.js",
     "./client": {
       "types": "./client.d.ts",
@@ -13,7 +16,7 @@
     }
   },
   "dependencies": {
-    "@xcenter-id/client": "0.8.0"
+    "@xcenter-id/client": "0.11.0"
   },
   "files": [
     "account-overview.js",

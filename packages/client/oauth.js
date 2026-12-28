@@ -1,8 +1,14 @@
+import {sharedSignInParameters,applyAccountCode} from './shared-sign-in.js';
 import {issuer, XCenterError} from './index.js';
 import {publicConfig} from './config.js';
 
 export const scopes = Object.freeze(['openid','profile','email','age_range','app_data','friends','offline_access',
-  'files_read','files_write','shared_files_read','account_overview','account_manage']);
+  'files_read','files_write','tracked_own','tracked_read','tracked_write','tracked_read_all','tracked_write_all','shared_files_read',
+  'calendars_read','calendars_write','contacts_read','contacts_write',
+  'manage_photo_libraries','manage_music_libraries','manage_recording_libraries','manage_note_libraries',
+  'manage_pdf_libraries','manage_code_libraries','manage_zip_libraries','manage_app_libraries',
+  'manage_vector_libraries','manage_spreadsheet_libraries','manage_presentation_libraries','manage_model_libraries',
+  'account_overview','account_manage']);
 const characters = /^[A-Za-z0-9_-]{22,128}$/;
 const encodeText = value => new TextEncoder().encode(value);
 const encode = bytes => btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
@@ -77,8 +83,8 @@ export function createPublicOAuthClient({fetch:send=globalThis.fetch,crypto=glob
     return {tokens,identity:profile};
   }
 
-  return {
-    async begin({scopes:requested=defaults,promptConsent=false}={}) {
+  const oauth={
+    async begin({scopes:requested=defaults,promptConsent=false,accountChoice,requestAccountHint}={}) {
       if(requested.some(scope=>!scopes.includes(scope)))throw new TypeError('Unsupported permission scope.');
       const webCrypto=runtime();
       const random=()=>encode(webCrypto.getRandomValues(new Uint8Array(32)));
@@ -88,8 +94,14 @@ export function createPublicOAuthClient({fetch:send=globalThis.fetch,crypto=glob
       url.search=new URLSearchParams({client_id:clientId,redirect_uri:redirect.href,response_type:'code',
         scope:[...new Set(['openid',...requested])].join(' '),state:transaction.state,nonce:transaction.nonce,
         code_challenge:codeChallenge,code_challenge_method:'S256',
+        ...sharedSignInParameters({accountChoice,requestAccountHint,promptConsent}),
         ...(promptConsent||requested.includes('offline_access')?{prompt:'consent'}:{})}).toString();
       return {url,transaction};
+    },
+    async useAccount(selection,{scopes=defaults,binding,signal}={}){
+      const {url,transaction}=await oauth.begin({scopes});
+      const result=await applyAccountCode(url,selection,{fetch:send,binding,signal});
+      return oauth.complete(result,transaction,{signal});
     },
     async complete(value,transaction,{signal}={}) {
       const url=callback(value);
@@ -97,7 +109,19 @@ export function createPublicOAuthClient({fetch:send=globalThis.fetch,crypto=glob
           !transaction||!Number.isFinite(transaction.expiresAt)||transaction.expiresAt<=now()||
           ![transaction.state,transaction.nonce,transaction.verifier].every(value=>typeof value==='string'&&characters.test(value))||
           url.searchParams.getAll('state').length!==1||url.searchParams.get('state')!==transaction.state||
-          url.searchParams.has('error')||url.searchParams.getAll('code').length!==1||!url.searchParams.get('code')){
+          url.searchParams.getAll('iss').length>1||url.searchParams.has('iss')&&url.searchParams.get('iss')!==issuer){
+        throw new Error('Invalid or expired X-Center ID authorization response.');
+      }
+      const params=url.searchParams;
+      // Preserve complete()'s success type. Match the Node OIDC client's error
+      // discriminator so shared callbacks can return to the initiating view.
+      if(params.get('error')==='access_denied'&&params.getAll('error').length===1&&
+          params.getAll('error_description').length<=1&&
+          (!params.has('error_description')||params.get('error_description')==='The user declined.')&&
+          !['code','access_token','id_token'].some(key=>params.has(key))){
+        throw Object.assign(new Error('Authorization canceled.'),{error:'access_denied',canceled:true});
+      }
+      if(params.has('error')||params.getAll('code').length!==1||!params.get('code')){
         throw new Error('Invalid or expired X-Center ID authorization response.');
       }
       const tokens=await request('/token',{signal,body:{grant_type:'authorization_code',client_id:clientId,
@@ -112,4 +136,5 @@ export function createPublicOAuthClient({fetch:send=globalThis.fetch,crypto=glob
     },
     issuerSignOutURL() { return new URL(issuer+'/session/end'); },
   };
+  return oauth;
 }

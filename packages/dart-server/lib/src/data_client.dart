@@ -48,6 +48,10 @@ class XCenterDataClient {
 
   Future<Uint8List> avatar() => _send('/v1/profile/avatar');
   Future<Uint8List> friends() => _send('/v1/profile/friends');
+  Future<Uint8List> trackedItems() => _send('/v1/tracked-items');
+  Future<Uint8List> trackedHistory(String id,{int? before}) => _send('/v1/tracked-items',query:{'id':id,if(before!=null)'before':before.toString()});
+  Future<Uint8List> saveTrackedItem(Map<String,dynamic> data,{String? id,int? revision}) =>
+      _send('/v1/tracked-items',method:'POST',body:{'action':'save','data':data,if(id!=null)'id':id,if(revision!=null)'revision':revision});
   Future<Uint8List> publicProfile(String username) => _send('/public/profiles/${_handle(username)}', authenticated: false);
   Future<Uint8List> publicAvatar(String username) => _send('/public/profiles/${_handle(username)}/avatar', authenticated: false);
   Future<Uint8List> appIcon(String id) => _send('/public/app-icons/${_segment(id, 36)}', authenticated: false);
@@ -86,17 +90,31 @@ class XCenterDataClient {
   Future<Uint8List> createAppBackup() => _send('/v1/apps/${_segment(_own,100)}/backups', method: 'POST', body: {});
   Future<Uint8List> deleteAppBackup(String id) => _send('/v1/apps/${_segment(_own,100)}/backups/${_segment(id,36)}', method: 'DELETE');
   Future<Uint8List> requestAppBackupRestore(String id) => _send('/v1/apps/${_segment(_own,100)}/backups/${_segment(id,36)}/restore', method: 'POST', body: {});
-  Future<Uint8List> listAppFiles({String? cursor}) =>
-      _send(_appFiles,query:cursor==null?null:{'cursor':cursor});
+  Future<Uint8List> listAppFiles({String? cursor, String? folder}) =>
+      _send(_appFiles, query: {if (cursor != null) 'cursor': cursor, if (folder != null) 'folder': folder});
+  Future<Uint8List> getAppRootAccess() => _send('$_appFiles/access');
+  Future<Uint8List> setAppRootAccess(bool rootWritable) =>
+      _send('$_appFiles/access', method: 'PUT', body: {'rootWritable': rootWritable});
+  Future<Uint8List> createAppFolder(String name,
+      {String? parent, String? kind, bool? browseable, bool? editable, bool? writable}) =>
+      _send('$_appFiles/folders', method: 'POST', body: {
+        'name': name, if (parent != null) 'folder': parent,
+        if (kind != null) 'kind': kind, if (browseable != null) 'browseable': browseable,
+        if (editable != null) 'editable': editable, if (writable != null) 'writable': writable,
+      });
+  Future<Uint8List> updateAppFolder(String id, Map<String, Object?> patch) =>
+      _send('$_appFiles/folders/${_segment(id,36)}', method: 'PATCH', body: patch);
+  Future<Uint8List> deleteAppFolder(String id, {bool recursive = false}) =>
+      _send('$_appFiles/folders/${_segment(id,36)}', method: 'DELETE', query: recursive ? {'recursive': '1'} : null);
   Future<Uint8List> getAppFile(String id) => _send('$_appFiles/${_segment(id,36)}', query: {'metadata':'1'});
   Future<Uint8List> downloadAppFile(String id) => _send('$_appFiles/${_segment(id,36)}');
   Future<Uint8List> deleteAppFile(String id) => _send('$_appFiles/${_segment(id,36)}',method:'DELETE');
   Future<Uint8List> setAppFileBrowseable(String id,bool browseable) =>
       setAppFileVisibility(id,browseable:browseable);
-  Future<Uint8List> setAppFileVisibility(String id,{required bool browseable,bool? editable}) =>
-      _send('$_appFiles/${_segment(id,36)}',method:'PUT',body:{'browseable':browseable,if(editable!=null)'editable':editable});
-  Future<Uint8List> startAppUpload(String name,int size,{bool browseable=false,bool editable=false}) =>
-      _send('$_appFiles/uploads',method:'POST',body:{'name':name,'size':size,'browseable':browseable,'editable':editable});
+  Future<Uint8List> setAppFileVisibility(String id,{required bool browseable,bool? editable,bool? writable}) =>
+      _send('$_appFiles/${_segment(id,36)}',method:'PUT',body:{'browseable':browseable,if(editable!=null)'editable':editable,if(writable!=null)'writable':writable});
+  Future<Uint8List> startAppUpload(String name,int size,{bool browseable=false,bool editable=false,String? folder,bool? writable}) =>
+      _send('$_appFiles/uploads',method:'POST',body:{'name':name,'size':size,'browseable':browseable,'editable':editable,if(folder!=null)'folder':folder,if(writable!=null)'writable':writable});
   Future<Uint8List> appUploadStatus(String id) => _send('$_appFiles/uploads/${_segment(id,36)}');
   Future<Uint8List> appendAppUpload(String id,int position,Uint8List content) =>
       _send('$_appFiles/uploads/${_segment(id,36)}',method:'PUT',body:{'position':position,'content':base64Encode(content)});
@@ -164,8 +182,28 @@ class XCenterDataClient {
   static String _records(String prefix, String client, String collection) =>
       '/$prefix/apps/${_segment(client, 100)}/data/${_segment(collection, 80)}';
 
+  String _davPath([String? collection, String? name]) {
+    const base = '/v1/dav/collections';
+    if (collection == null) return base;
+    final path = '$base/${_segment(collection,36)}/resources';
+    if (name == null) return path;
+    if (name.length > 160 || !RegExp(r'^[\p{L}\p{N} _.-]+\.(ics|vcf)$',unicode:true,caseSensitive:false).hasMatch(name)) {
+      throw ArgumentError('Invalid DAV resource name.');
+    }
+    return '$path/$name';
+  }
+  Future<Uint8List> listDavCollections() => _send(_davPath());
+  Future<Uint8List> listDavResources(String collection) => _send(_davPath(collection));
+  Future<Uint8List> getDavResource(String collection,String name) => _send(_davPath(collection,name));
+  Future<Uint8List> createDavResource(String collection,String name,String content) =>
+      _send(_davPath(collection,name),method:'PUT',body:{'content':content},davCreate:true);
+  Future<Uint8List> replaceDavResource(String collection,String name,String content,String etag) =>
+      _send(_davPath(collection,name),method:'PUT',body:{'content':content},davMatch:etag);
+  Future<Uint8List> deleteDavResource(String collection,String name,String etag) =>
+      _send(_davPath(collection,name),method:'DELETE',davMatch:etag);
+
   Future<Uint8List> _send(String path, {String method = 'GET', Map<String,String>? query,
-      Object? body, int? revision, bool authenticated = true, String? peerProof}) async {
+      Object? body, int? revision, bool authenticated = true, String? peerProof, String? davMatch, bool davCreate = false}) async {
     if (revision != null && revision < 0) throw ArgumentError('Invalid record revision.');
     String? token;
     if (authenticated) {
@@ -179,6 +217,16 @@ class XCenterDataClient {
     if (peerProof != null) {
       if (!RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(peerProof)) throw ArgumentError('Supply a valid peer proof.');
       request.headers['X-XCenter-Peer-Proof'] = peerProof;
+    }
+    if (davMatch != null) {
+      if (!path.startsWith('/v1/dav/collections/') || davCreate || !RegExp(r'^"[!#-~]{0,180}"$').hasMatch(davMatch)) {
+        throw ArgumentError('Provide the current DAV ETag.');
+      }
+      request.headers['If-Match'] = davMatch;
+    }
+    if (davCreate) {
+      if (!path.startsWith('/v1/dav/collections/')) throw ArgumentError('Invalid DAV resource.');
+      request.headers['If-None-Match'] = '*';
     }
     if (revision != null) request.headers['If-Match'] = '"$revision"';
     if (body != null) {
