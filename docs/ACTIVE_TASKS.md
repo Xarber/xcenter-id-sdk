@@ -61,3 +61,9 @@ SDK-015 / AUTHN-341 · In Progress. Reconcile source versions and versioned clie
 ### 26 December 2026 · Return from app authorization
 
 AUTHN-371 · Implemented on testing. The public browser client distinguishes a verified denial from a broken callback. Expo returns null, and the managed account entry and standalone button offer an optional onCancel. See [the return contract](CONFIGURATION.md#canceling-sign-in). All 23 Node tests passed with the installed openid-client 6.9.0 in an isolated copy. The affected Expo entry points passed strict TypeScript against the dashboard dependencies. Physical authentication sheets and published app integrations remain unverified.
+
+### 28 December 2026 · Developer-defined shared sign-in
+
+AUTHN-379 · Queued. Pair with the provider's sign-in groups. Support its registered client and per-account settings contracts across maintained SDKs. Keep choices, group disclosure and first-link consent in trusted X-Center ID UI. Preserve per-client tokens and existing grants. Document separate groups for one developer, group membership changes, opt-out, cancellation, reauthentication and ordinary independent sign-in in SDK guides and the integration skill. Test cross-group isolation and unchanged ungrouped clients. Next confirm the provider contract before changing clients.
+
+**Usage checkpoint · 28 December 2026, 19:36 UTC.** At intake 18% weekly usage remained, with zero reset credits and a reset at 4 January 2027, 00:05:22 UTC. UADS §0 specifies a 55% floor in this window. Five-hour usage and reset unavailable. Queue changes only. On resumption, first trace issuer session selection and registered client ownership for AUTHN-379. Implementation, functional testing and the paired release remain pending.
